@@ -3170,7 +3170,7 @@ body[data-board-shape] .header-date-row { font-size: 21px; }
 body[data-board-shape] .header-clock { min-width: 240px; }
 body[data-board-shape] .header-clock #clock { font-size: 50px !important; }
 body[data-board-shape] .header-clock-label,
-body[data-board-shape] .header-live-status__copy small { font-size: 17px; }
+body[data-board-shape] .header-live-status__copy small { font-size: 20px; }
 body[data-board-shape] .header-live-status { min-width: 210px; }
 body[data-board-shape] .header-live-status__copy strong { font-size: 20px; }
 body[data-board-shape] .glass-panel { font-size: 24px !important; }
@@ -3186,7 +3186,7 @@ body[data-board-shape] .hero-card > .relative.z-10 > div:first-child > .space-y-
 body[data-board-shape] #heroRange { font-size: 26px !important; }
 body[data-board-shape] #badgeKind { font-size: 22px !important; }
 body[data-board-shape] #countdown { font-size: 34px !important; }
-body[data-board-shape] #countdownLabel { font-size: 17px !important; }
+body[data-board-shape] #countdownLabel { font-size: 20px !important; }
 body[data-board-shape] #currentScheduleList,
 body[data-board-shape] .hero-empty-message { font-size: 26px !important; }
 body[data-board-shape] #activityLabel { font-size: 20px; }
@@ -3202,7 +3202,7 @@ body[data-board-shape] .day-timeline-panel {
 body[data-board-shape] .day-timeline-panel > div:first-child > span,
 body[data-board-shape] #nextLabel { font-size: 20px !important; }
 body[data-board-shape] .mini-schedule-item { min-width: 132px !important; gap: 4px !important; }
-body[data-board-shape] .mini-schedule-item__time { font-size: 18px !important; }
+body[data-board-shape] .mini-schedule-item__time { font-size: 20px !important; }
 body[data-board-shape] .mini-schedule-item__label { font-size: 22px !important; }
 body[data-board-shape] .slot-item { font-size: 30px !important; line-height: 1.45 !important; }
 body[data-board-shape] #pcCount,
@@ -3369,9 +3369,9 @@ body[data-board-shape="compact"] #schoolLogo { width: 54px; height: 54px; }
 body[data-board-shape="compact"] .header-brand { gap: 12px !important; }
 body[data-board-shape="compact"] .header-date-row { font-size: 17px; }
 body[data-board-shape="compact"] .header-clock #clock { font-size: 30px !important; }
-body[data-board-shape="compact"] .header-clock-label { font-size: 14px; }
+body[data-board-shape="compact"] .header-clock-label { font-size: 16px; }
 body[data-board-shape="compact"] .header-live-status { min-width: 0; gap: 10px; }
-body[data-board-shape="compact"] .header-live-status__copy small { font-size: 14px; }
+body[data-board-shape="compact"] .header-live-status__copy small { font-size: 16px; }
 body[data-board-shape="compact"] .header-live-status__copy strong { font-size: 17px; }
 body[data-board-shape="compact"] #fitStage > main { padding: 12px; gap: 12px; }
 body[data-board-shape="compact"] #boardMainColumn { gap: 12px; flex-basis: 716px; }
@@ -3383,7 +3383,7 @@ body[data-board-shape="compact"] .hero-card > .relative.z-10 { padding: 16px !im
 body[data-board-shape="compact"] .hero-card > .relative.z-10 > div:first-child { gap: 10px; }
 body[data-board-shape="compact"] .hero-card > .relative.z-10 > div:first-child > .relative { width: 112px !important; height: 112px !important; }
 body[data-board-shape="compact"] #countdown { font-size: 28px !important; }
-body[data-board-shape="compact"] #countdownLabel { font-size: 14px !important; }
+body[data-board-shape="compact"] #countdownLabel { font-size: 16px !important; }
 body[data-board-shape="compact"] #currentScheduleList,
 body[data-board-shape="compact"] .hero-empty-message { font-size: 22px !important; min-height: 34px; }
 body[data-board-shape="compact"] #activityLabel { font-size: 17px; }
@@ -3392,7 +3392,7 @@ body[data-board-shape="compact"] .day-timeline-panel > div:first-child > span,
 body[data-board-shape="compact"] #nextLabel { font-size: 17px !important; }
 body[data-board-shape="compact"] #miniSchedule { min-height: 58px; }
 body[data-board-shape="compact"] .mini-schedule-item { min-height: 54px; }
-body[data-board-shape="compact"] .mini-schedule-item__time { font-size: 16px !important; }
+body[data-board-shape="compact"] .mini-schedule-item__time { font-size: 17px !important; }
 body[data-board-shape="compact"] .mini-schedule-item__label { font-size: 19px !important; }
 body[data-board-shape="compact"] #alertContainer { flex-basis: 132px; min-height: 132px; max-height: 132px; }
 body[data-board-shape="compact"] #alertContainer > div:first-child { flex-basis: 26%; padding: 10px !important; gap: 6px; }
@@ -3602,6 +3602,9 @@ body[data-board-shape="wide"] #heroCard .hero-dial { width: 174px !important; he
     color: var(--sign-ink);
 }
 .timeline-next > span:first-child { color: var(--sign-ink); margin-inline-end: 8px; font-size: .9rem; }
+/* Read from across a classroom: the "next" caption sits just below its value's size. */
+body[data-board-shape] .timeline-next > span:first-child { font-size: 18px; }
+body[data-board-shape="compact"] .timeline-next > span:first-child { font-size: 15px; }
 #heroCard #nextLabel { max-width: none; white-space: normal; color: var(--sign-ink); }
 #dayTimelinePanel #miniSchedule { gap: 0; mask-image: none; -webkit-mask-image: none; }
 #miniSchedule .mini-schedule-item {
@@ -3775,6 +3778,9 @@ body[data-board-shape="compact"] .occasion-hero__tagline { margin: 4px 0; }
 #fitStage #exCard .honor-title { font-size: 23px; line-height: 1.4; }
 #fitStage #exCard .honor-counter { margin: 0; font-size: 18px; color: var(--sign-ink); background: transparent; }
 #fitStage #exCard .honor-counter span { color: inherit; }
+/* The accent is a brand colour, not a text colour: a dark accent on the dark
+   board left the current page number below 4.5:1. */
+#fitStage #exCard #exIndex { color: var(--sign-heading) !important; }
 #fitStage #exCard[data-single="1"] .honor-counter { display: none; }
 #fitStage #exCard .honor-wrap {
     --honor-photo-size: var(--recognition-photo);
