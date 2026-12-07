@@ -913,6 +913,10 @@ BreakFormSet = inlineformset_factory(
 # ========================
 
 class AnnouncementForm(forms.ModelForm):
+    MAX_IMAGE_MB = 5
+    MAX_SOURCE_IMAGE_MB = 20
+
+    remove_image = forms.BooleanField(label="إزالة الصورة الحالية", required=False)
     scope = forms.ChoiceField(
         label="نطاق العرض",
         choices=[
@@ -930,6 +934,9 @@ class AnnouncementForm(forms.ModelForm):
             "body",
             "level",
             "occasion_theme",
+            "image",
+            "link_url",
+            "link_label",
             "scope",
             "screens",
             "starts_at",
@@ -937,6 +944,9 @@ class AnnouncementForm(forms.ModelForm):
             "is_active",
         ]
         widgets = {
+            "image": forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+            "link_url": forms.URLInput(attrs={"placeholder": "https://", "dir": "ltr", "inputmode": "url"}),
+            "link_label": forms.TextInput(attrs={"placeholder": "امسح للتسجيل", "maxlength": 40}),
             "screens": forms.CheckboxSelectMultiple(),
             "starts_at": forms.DateTimeInput(
                 format="%Y-%m-%dT%H:%M",
@@ -985,6 +995,8 @@ class AnnouncementForm(forms.ModelForm):
         screens = cleaned.get("screens")
         if starts_at and expires_at and expires_at <= starts_at:
             raise ValidationError("وقت انتهاء التنبيه يجب أن يكون بعد وقت البداية.")
+        if cleaned.get("link_label") and not cleaned.get("link_url") and "link_url" not in self.errors:
+            self.add_error("link_url", "أضف الرابط الذي يفتحه الرمز، أو احذف العبارة.")
         if screens:
             # A concrete screen selection always wins, even if an older browser
             # submits the stale default value `scope=all`.
@@ -992,6 +1004,36 @@ class AnnouncementForm(forms.ModelForm):
         elif scope == "screens":
             self.add_error("screens", "اختر شاشة واحدة على الأقل.")
         return cleaned
+
+    def clean_link_url(self):
+        url = (self.cleaned_data.get("link_url") or "").strip()
+        if url and not url.lower().startswith(("https://", "http://")):
+            raise ValidationError("الرابط يجب أن يبدأ بـ https://")
+        return url
+
+    def clean_image(self):
+        file = self.cleaned_data.get("image")
+        # A file already stored on the instance has no content_type; only a new
+        # upload needs size checks and re-encoding.
+        if not file or not hasattr(file, "content_type"):
+            return file
+        if getattr(file, "size", 0) > self.MAX_SOURCE_IMAGE_MB * 1024 * 1024:
+            raise ValidationError(f"حجم الصورة الخام يتجاوز {self.MAX_SOURCE_IMAGE_MB} م.ب.")
+        file = optimize_uploaded_image(file, max_width=1280, max_height=1280, quality=82)
+        if getattr(file, "size", 0) > self.MAX_IMAGE_MB * 1024 * 1024:
+            raise ValidationError(f"حجم الصورة بعد المعالجة يتجاوز {self.MAX_IMAGE_MB} م.ب.")
+        return file
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if self.cleaned_data.get("remove_image") and not self.files.get(self.add_prefix("image")):
+            if instance.image:
+                instance.image.delete(save=False)
+            instance.image = None
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
 
 
 class EmergencyAlertForm(forms.ModelForm):

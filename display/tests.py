@@ -148,7 +148,7 @@ class DisplayClientTimingRegressionTests(SimpleTestCase):
         )[1].split("function onCountdownZero", 1)[0]
 
         self.assertIn(
-            'applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : "");',
+            'applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : (block.exam ? "exam" : ""));',
             day_block_source,
         )
         self.assertIn(
@@ -156,7 +156,7 @@ class DisplayClientTimingRegressionTests(SimpleTestCase):
             day_over_source,
         )
         self.assertIn(
-            "applyBoardStatePresentation(stType, rem > 0);",
+            'applyBoardStatePresentation(stType, rem > 0, stType === "period" && nextP.exam ? "exam" : "");',
             optimistic_source,
         )
 

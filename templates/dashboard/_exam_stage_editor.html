@@ -1,0 +1,101 @@
+{% comment %}
+Stage list editor shared by the create and edit pages: up to max_stages rows,
+each posting stage_id + stage_name, plus one-click presets per school level.
+{% endcomment %}
+<div class="exs-stages" id="examStages" data-max="{{ max_stages }}">
+  <div class="exs-stages__head">
+    <strong>المراحل التي تختبر</strong>
+    <span class="exs-counter" data-stage-counter aria-live="polite"><span data-stage-count>0</span> من {{ max_stages }}</span>
+  </div>
+  <div class="exs-presets">
+    <span>إضافة سريعة:</span>
+    <button type="button" data-stage-preset="primary">الابتدائي (6)</button>
+    <button type="button" data-stage-preset="intermediate">المتوسط (3)</button>
+    <button type="button" data-stage-preset="secondary">الثانوي (3)</button>
+  </div>
+  <ol class="exs-stage-list" data-stage-list>
+    {% for item in stage_items %}
+      <li class="exs-stage">
+        <input type="hidden" name="stage_id" value="{{ item.id }}">
+        <input type="text" name="stage_name" value="{{ item.name }}" maxlength="60" class="exs-input" aria-label="اسم المرحلة {{ forloop.counter }}" placeholder="مثال: الأول المتوسط">
+        <button type="button" class="exs-icon-btn" data-stage-remove aria-label="حذف المرحلة"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </li>
+    {% endfor %}
+  </ol>
+  <button type="button" class="dp-btn dp-btn--ghost exs-add" data-stage-add>
+    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+    إضافة مرحلة
+  </button>
+  <template data-stage-template>
+    <li class="exs-stage">
+      <input type="hidden" name="stage_id" value="">
+      <input type="text" name="stage_name" value="" maxlength="60" class="exs-input" aria-label="اسم المرحلة" placeholder="مثال: الأول المتوسط">
+      <button type="button" class="exs-icon-btn" data-stage-remove aria-label="حذف المرحلة"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </li>
+  </template>
+  {{ stage_presets|json_script:"examStagePresets" }}
+</div>
+<script nonce="{{ csp_nonce }}">
+document.addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('examStages');
+  if (!root) return;
+  var max = parseInt(root.dataset.max, 10) || 15;
+  var list = root.querySelector('[data-stage-list]');
+  var template = root.querySelector('[data-stage-template]');
+  var addButton = root.querySelector('[data-stage-add]');
+  var counter = root.querySelector('[data-stage-counter]');
+  var presets = JSON.parse(document.getElementById('examStagePresets').textContent);
+
+  function rows() { return Array.prototype.slice.call(list.children); }
+  function names() {
+    return rows().map(function (row) { return row.querySelector('[name="stage_name"]').value.trim(); });
+  }
+  function sync() {
+    var count = rows().length;
+    root.querySelector('[data-stage-count]').textContent = count;
+    counter.dataset.full = count >= max ? '1' : '0';
+    addButton.disabled = count >= max;
+    rows().forEach(function (row, index) {
+      row.querySelector('[name="stage_name"]').setAttribute('aria-label', 'اسم المرحلة ' + (index + 1));
+    });
+  }
+  function addRow(name) {
+    if (rows().length >= max) return null;
+    var row = template.content.firstElementChild.cloneNode(true);
+    row.querySelector('[name="stage_name"]').value = name || '';
+    list.appendChild(row);
+    sync();
+    return row;
+  }
+  // Fill an empty trailing row before appending, so a preset after a blank
+  // starter row does not leave a gap.
+  function placeName(name) {
+    var empty = rows().filter(function (row) { return !row.querySelector('[name="stage_name"]').value.trim(); })[0];
+    if (empty) { empty.querySelector('[name="stage_name"]').value = name; return true; }
+    return !!addRow(name);
+  }
+
+  addButton.addEventListener('click', function () {
+    var row = addRow('');
+    if (row) row.querySelector('[name="stage_name"]').focus();
+  });
+  list.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-stage-remove]');
+    if (!button) return;
+    button.closest('.exs-stage').remove();
+    if (!rows().length) addRow('');
+    sync();
+  });
+  root.querySelectorAll('[data-stage-preset]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var existing = names();
+      (presets[button.dataset.stagePreset] || []).forEach(function (name) {
+        if (existing.indexOf(name) < 0 && placeName(name)) existing.push(name);
+      });
+      sync();
+    });
+  });
+  if (!rows().length) addRow('');
+  sync();
+});
+</script>

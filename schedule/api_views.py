@@ -2915,6 +2915,16 @@ def _merge_real_data_into_snapshot(request, snap: dict, settings_obj: SchoolSett
             custom_occasion = occasion_customizations.get(d.get("occasion_theme"))
             if custom_occasion:
                 d["occasion_theme_label"] = custom_occasion["name"]
+            if d.get("image_url"):
+                d["image_url"] = _abs_media_url(request, d.get("image_url"))
+            link_url = (d.get("link_url") or "").strip()
+            if link_url:
+                try:
+                    from notices.qr import qr_rows
+
+                    d["qr_rows"] = list(qr_rows(link_url))
+                except Exception:
+                    logger.exception("snapshot: failed to encode announcement QR id=%s", d.get("id"))
             body = (d.get("body") or "").strip()
             if title and body:
                 d["message"] = f"{title}\n{body}"
@@ -3576,7 +3586,13 @@ def _build_final_snapshot(
         _before_period_day = _snapshot_is_before_period_day(snap)
     except Exception:
         _before_period_day = False
-    if merge_real_data and (bool((snap.get("meta") or {}).get("is_period_day_window")) or _before_period_day):
+    # يوم اختبار يحل محل الجدول: نوافذه مرقّمة 1..n لكنها ليست الحصص 1..n،
+    # فلا تُركّب عليها دروس الجدول الأسبوعي.
+    exam_day = snap.get("exams") if isinstance(snap.get("exams"), dict) else None
+    if exam_day and exam_day.get("replaces_timetable"):
+        snap["period_classes"] = []
+        snap["period_classes_map"] = {}
+    elif merge_real_data and (bool((snap.get("meta") or {}).get("is_period_day_window")) or _before_period_day):
         meta = snap.get("meta") or {}
         weekday = _resolve_snapshot_weekday(meta if isinstance(meta, dict) else None)
         period_map = snap.get("period_classes_map") if isinstance(snap.get("period_classes_map"), dict) else {}

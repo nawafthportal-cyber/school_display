@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="{% static 'css/tailwind.generated.css' %}?v=2026-04-15b">
   <link rel="stylesheet" href="{% static 'css/display-controls.css' %}?v=2026-11-25-tv-offline">
   <link rel="stylesheet" href="{% static 'css/app.css' %}?v=2026-02-08-standby-chip-contrast-v2">
-  <link rel="stylesheet" href="{% static 'css/display-board.css' %}?v=2026-12-07-legibility">
+  <link rel="stylesheet" href="{% static 'css/display-board.css' %}?v=2026-12-07-exams-media-3">
   <link rel="stylesheet" href="{% static 'css/custom-occasion-theme.css' %}?v=2026-11-25-occasions-3">
   {% comment %}
     احتياطيات المتصفحات القديمة (Tizen 3/4، webOS 4). كل قواعدها داخل
@@ -30,7 +30,7 @@
     display-board.css شرط لتفوز على التصريحات التي تعجز عن تحليلها.
     تُولَّد بأمر: python manage.py build_legacy_css
   {% endcomment %}
-  <link rel="stylesheet" href="{% static 'css/display-legacy.css' %}?v=2026-11-25-cards-2">
+  <link rel="stylesheet" href="{% static 'css/display-legacy.css' %}?v=2026-12-07-exams-media-3">
   <link rel="stylesheet" href="{% static 'css/custom-display-theme.css' %}?v=2026-11-06-1">
 
   {% comment %}
@@ -395,6 +395,13 @@
              </div>
              <div class="p-4 px-6">
                 <div id="alertDetails" class="text-xl leading-relaxed text-white">...</div>
+                <div id="alertMedia" class="alert-media u-hidden">
+                    <img id="alertImage" class="alert-media__image u-hidden" alt="" decoding="async">
+                    <figure id="alertQr" class="alert-media__qr u-hidden">
+                        <div id="alertQrCode" class="alert-media__code"></div>
+                        <figcaption id="alertQrLabel">امسح الرمز</figcaption>
+                    </figure>
+                </div>
              </div>
         </div>
 
@@ -446,10 +453,11 @@
             <div class="p-4 border-b border-white/5 bg-white/5 flex justify-between items-center">
                 <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]"></span>
-                    <h3 class="font-bold text-white">حصص جارية</h3>
+                    <h3 id="periodCardTitle" class="font-bold text-white">حصص جارية</h3>
                 </div>
                 <span id="pcCount" class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded text-sm font-mono font-bold">0</span>
             </div>
+            <div id="examNotice" class="exam-notice u-hidden" role="note"></div>
             
             <div class="flex-1 relative overflow-hidden min-h-0">
                 <!-- Viewport for scroller. JS appends items to #periodClassesTrack -->
@@ -519,9 +527,9 @@
     <script defer src="{% static 'js/display-theme.js' %}?v=2026-11-06-1"></script>
   <script defer src="{% static 'js/display-controls.js' %}?v=2026-11-25-tv-offline"></script>
     {% if display_use_minified_js %}
-    <script defer src="{% static 'js/display.min.js' %}?v=ac46c1da"></script>
+    <script defer src="{% static 'js/display.min.js' %}?v=0d3d731e"></script>
     {% else %}
-    <script defer src="{% static 'js/display.js' %}?v=ac46c1da"></script>
+    <script defer src="{% static 'js/display.js' %}?v=0d3d731e"></script>
     {% endif %}
   <script defer src="{% static 'js/display-sw-register.js' %}?v=2026-11-25-tv-offline"></script>
 </body>

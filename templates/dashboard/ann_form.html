@@ -17,7 +17,7 @@
 {% block content %}
 <div class="dp-stack">
 
-  <form method="post" class="dp-form dp-form--aside" id="annForm">
+  <form method="post" enctype="multipart/form-data" class="dp-form dp-form--aside" id="annForm">
     {% csrf_token %}
 
     <div class="dp-form__main">
@@ -45,6 +45,38 @@
           {% include "dashboard/_field.html" with field=form.occasion_theme hint="يظهر الثيم طوال فترة التنبيه على الشاشات التي تعرض التنبيهات وتتبع المناسبات تلقائيًا، أو التي ثُبّتت عليها هذه المناسبة." only %}
           <a id="occasionThemeEdit" class="dp-btn dp-btn--ghost" target="_blank" rel="noopener" hidden
              data-edit-url="{% url 'dashboard:occasion_theme_edit' '__occasion__' %}">تعديل اسم هذا الثيم وتصميمه ↗</a>
+        </div>
+      </section>
+
+      <section class="dp-panel">
+        <div class="dp-panel__head">
+          <h3>صورة ورمز QR</h3>
+          <p>اختياريان. يتسع التنبيه على الشاشة ليظهر الرمز بحجم يُمسح من الجوال.</p>
+        </div>
+        <div class="dp-panel__body">
+          <div class="dp-grid-2">
+            <div class="dp-field{% if form.image.errors %} dp-field--invalid{% endif %}">
+              <label for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>
+              <div class="dp-upload">
+                {{ form.image }}
+                <i class="fa-solid fa-image" aria-hidden="true"></i>
+                <strong>اختيار صورة</strong>
+                <span>JPG, PNG, WEBP</span>
+              </div>
+              <small class="dp-field__hint">لا تنشر صور الطلاب إلا بموافقة أولياء أمورهم.</small>
+              {% for error in form.image.errors %}<div class="dp-field__error">{{ error }}</div>{% endfor %}
+              {% if form.instance.image %}
+                <label class="ann-media-current">
+                  <img src="{{ form.instance.image.url }}" alt="الصورة الحالية للتنبيه">
+                  <span>{{ form.remove_image }} {{ form.remove_image.label }}</span>
+                </label>
+              {% endif %}
+            </div>
+            <div class="dp-stack">
+              {% include "dashboard/_field.html" with field=form.link_url only %}
+              {% include "dashboard/_field.html" with field=form.link_label only %}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -91,6 +123,13 @@
           <span class="dp-pill dp-pill--slate" id="previewTheme">بدون ثيم مناسبة</span>
           <h3 id="previewTitle">-</h3>
           <p id="previewBody">سيظهر نص التنبيه هنا.</p>
+          <div class="ann-preview-media" id="previewMedia" hidden>
+            <img id="previewImage" alt="" hidden>
+            <span class="ann-preview-qr" id="previewQr" hidden>
+              <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+              <small id="previewQrLabel">امسح الرمز</small>
+            </span>
+          </div>
         </div>
         <dl class="dp-preview__meta">
           <div>
@@ -141,6 +180,51 @@
     background: linear-gradient(135deg, color-mix(in srgb, {{ item.accent }} 8%, #fff), #fff);
   }
   {% endfor %}
+  .ann-media-current {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin-top: .5rem;
+    font-size: .78rem;
+    font-weight: 800;
+    color: var(--dp-ink);
+  }
+  .ann-media-current img {
+    width: 4.5rem;
+    height: 3rem;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--dp-line);
+  }
+  .ann-preview-media {
+    display: flex;
+    gap: .6rem;
+    align-items: stretch;
+    margin-top: .7rem;
+  }
+  .ann-preview-media[hidden], .ann-preview-media [hidden] { display: none; }
+  .ann-preview-media img {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-height: 7rem;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #0f172a;
+  }
+  .ann-preview-qr {
+    display: grid;
+    place-items: center;
+    gap: .2rem;
+    flex: 0 0 5.5rem;
+    padding: .5rem;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--dp-line);
+    color: var(--dp-ink);
+    text-align: center;
+  }
+  .ann-preview-qr i { font-size: 2.6rem; }
+  .ann-preview-qr small { font-size: .68rem; font-weight: 800; }
 </style>
 {% endblock %}
 
@@ -158,6 +242,12 @@ document.addEventListener('DOMContentLoaded', function () {
   var expires = document.getElementById('{{ form.expires_at.id_for_label }}');
   var checkbox = document.getElementById('{{ form.is_active.id_for_label }}');
   var previewCard = document.getElementById('previewCard');
+  var imageInput = document.getElementById('{{ form.image.id_for_label }}');
+  var removeImage = document.getElementById('{{ form.remove_image.id_for_label }}');
+  var linkUrl = document.getElementById('{{ form.link_url.id_for_label }}');
+  var linkLabel = document.getElementById('{{ form.link_label.id_for_label }}');
+  var currentImageUrl = '{% if form.instance.image %}{{ form.instance.image.url|escapejs }}{% endif %}';
+  var previewObjectUrl = '';
 
   // The screen picker only means something once the scope is narrowed to
   // specific screens, so it is hidden rather than shown greyed-out.
@@ -217,11 +307,25 @@ document.addEventListener('DOMContentLoaded', function () {
     status.textContent = live ? 'مفعل' : 'غير مفعل';
     status.className = 'dp-pill dp-pill--dot ' + (live ? 'dp-pill--green' : 'dp-pill--slate');
 
+    var previewImage = document.getElementById('previewImage');
+    var previewQr = document.getElementById('previewQr');
+    var file = imageInput && imageInput.files && imageInput.files[0];
+    if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = ''; }
+    var imageSrc = '';
+    if (file) imageSrc = previewObjectUrl = URL.createObjectURL(file);
+    else if (currentImageUrl && !(removeImage && removeImage.checked)) imageSrc = currentImageUrl;
+    previewImage.hidden = !imageSrc;
+    if (imageSrc) previewImage.src = imageSrc; else previewImage.removeAttribute('src');
+    var hasLink = !!(linkUrl && linkUrl.value.trim());
+    previewQr.hidden = !hasLink;
+    document.getElementById('previewQrLabel').textContent = valueOr(linkLabel ? linkLabel.value : '', 'امسح الرمز');
+    document.getElementById('previewMedia').hidden = !imageSrc && !hasLink;
+
     document.getElementById('previewStart').textContent = readableMoment(starts ? starts.value : '', '-');
     document.getElementById('previewEnd').textContent = readableMoment(expires ? expires.value : '', 'بدون نهاية');
   }
 
-  [title, body, level, occasionTheme, starts, expires, checkbox].forEach(function (el) {
+  [title, body, level, occasionTheme, starts, expires, checkbox, imageInput, removeImage, linkUrl, linkLabel].forEach(function (el) {
     if (!el) return;
     el.addEventListener('input', updatePreview);
     el.addEventListener('change', updatePreview);

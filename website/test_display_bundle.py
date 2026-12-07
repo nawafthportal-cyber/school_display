@@ -498,7 +498,9 @@ class DisplayEndOfDayPanelTests(SimpleTestCase):
 
     def test_standby_and_period_lists_clear_when_the_day_is_over(self):
         standby = self._body("renderStandby")
-        self.assertIn("const visible = !rt.dayOver &&", standby)
+        self.assertIn("!rt.dayOver && canShowSchoolDayBoards()", standby)
+        # Standby is keyed to lesson numbers, so an exam day that replaces lessons hides it.
+        self.assertIn("!(examDay && examDay.replaces_timetable)", standby)
         self.assertIn("standbyGroups(visible && Array.isArray(items) ? items : [], nowMs())", standby)
         self.assertIn("if (rt.dayOver) arr = [];", self._body("renderPeriodClasses"))
 

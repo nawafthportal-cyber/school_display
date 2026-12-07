@@ -415,7 +415,7 @@ function alertClockHarness() {
       ctx.emergencyPages = [{ title: 'Visible page' }];
       timers.set('emergency_rotate', { currentPage: 2 });
     },
-    refreshEmergencyLayout() {}, renderEmergencyIcon() {},
+    refreshEmergencyLayout() {}, renderEmergencyIcon() {}, renderAlertMedia() {},
   };
   vm.createContext(ctx);
   ['nowMs', 'applyServerNowMs', 'annSignature', 'renderAnnouncements', 'confirmEmergencyPresentation', 'renderEmergencyAlerts']
@@ -481,4 +481,85 @@ test('forward clock correction reveals newly started alerts without waiting for 
   assert.equal(overlay.classes.has('u-hidden'), false);
   assert.equal(timers.get('announcement_boundary').delay, 300050);
   assert.equal(timers.get('emergency_boundary').delay, 300050);
+});
+
+// ===== Exam day and announcement media =====
+function loadExtra(ctx, names) {
+  names.forEach(name => vm.runInContext(productionFunction(name), ctx, { filename: filename + ':' + name }));
+}
+
+function examSnapshot() {
+  return {
+    meta: { date: '2026-10-12', is_school_day: true },
+    state: { type: 'period', index: 1, from: '08:00', to: '09:30', exam: true },
+    current_period: { index: 1, from: '08:00', to: '09:30', exam: true, label: 'اختبار الرياضيات' },
+    day_path: [
+      { kind: 'period', index: 1, exam: true, label: 'اختبار الرياضيات', from: '08:00', to: '09:30' },
+      { kind: 'period', index: 2, exam: true, label: 'اختبارات الفترة الثانية', from: '10:00', to: '11:00' },
+    ],
+    period_classes_map: {},
+    period_classes: [],
+    exams: {
+      id: 7, date: '2026-10-12', replaces_timetable: true, quiet_notice: 'يرجى الهدوء',
+      sessions: [
+        { stage: 'الأول المتوسط', subject: 'الرياضيات', from: '08:00', to: '09:30', location: '' },
+        { stage: 'الثاني المتوسط', subject: 'العلوم', from: '10:00', to: '11:00', location: 'لجان 1–4' },
+      ],
+    },
+  };
+}
+
+test('an exam window keeps its own title, the exam badge and the exam presentation', () => {
+  const { ctx, ui, setTime } = harness();
+  ctx.toArabicDigits = v => String(v);
+  loadExtra(ctx, ['arabicOrdinalFeminine', 'formatPeriodTitle']);
+  const payload = examSnapshot();
+  ctx.lastPayloadForFiltering = payload;
+  ctx.dayEngineLoad(payload);
+  setTime('2026-10-12T08:30:00+03:00');
+  assert.equal(ctx.dayEngineSyncToLocalNow(), true);
+  assert.equal(ctx.dom.badgeKind.textContent, 'اختبار');
+  assert.equal(ctx.dom.heroTitle.textContent, 'اختبار الرياضيات');
+  assert.deepEqual(ui.presentation, ['period', true, 'exam']);
+  // A regular lesson still reads as «الحصة الأولى», not its raw label.
+  assert.equal(ctx.formatPeriodTitle({ index: 1, label: 'Period 1' }), 'الحصة الأولى');
+  setTime('2026-10-12T10:05:00+03:00');
+  assert.equal(ctx.dayEngineSyncToLocalNow(), true);
+  assert.equal(ctx.dom.heroTitle.textContent, 'اختبارات الفترة الثانية');
+});
+
+test('the exam list only shows today\'s exams and tracks each session', () => {
+  const { ctx, setTime } = harness();
+  loadExtra(ctx, ['activeExamDay', 'hmToMinutes', 'examSessionStatus']);
+  const payload = examSnapshot();
+  assert.equal(ctx.activeExamDay(payload), payload.exams);
+  // A snapshot kept offline from yesterday must not show yesterday's exams.
+  setTime('2026-10-13T08:30:00+03:00');
+  assert.equal(ctx.activeExamDay(payload), null);
+  assert.equal(ctx.activeExamDay({ exams: { date: '2026-10-13', sessions: [] } }), null);
+  assert.equal(ctx.activeExamDay({}), null);
+
+  const session = payload.exams.sessions[0];
+  assert.equal(ctx.examSessionStatus(session, 7 * 60 + 59), 'upcoming');
+  assert.equal(ctx.examSessionStatus(session, 8 * 60), 'live');
+  assert.equal(ctx.examSessionStatus(session, 9 * 60 + 30), 'done');
+  assert.equal(ctx.examSessionStatus({ from: 'x', to: '' }, 600), 'upcoming');
+});
+
+test('announcement media accepts only our media URLs and well-formed QR matrices', () => {
+  const { ctx } = harness();
+  loadExtra(ctx, ['safeMediaUrl', 'validQrRows']);
+  assert.equal(ctx.safeMediaUrl('/media/announcements/a.png'), '/media/announcements/a.png');
+  assert.equal(ctx.safeMediaUrl('https://cdn.example.org/a.png'), 'https://cdn.example.org/a.png');
+  assert.equal(ctx.safeMediaUrl('//cdn.example.org/a.png'), '//cdn.example.org/a.png');
+  assert.equal(ctx.safeMediaUrl('javascript:alert(1)'), '');
+  assert.equal(ctx.safeMediaUrl('data:image/png;base64,AAAA'), '');
+  assert.equal(ctx.safeMediaUrl(null), '');
+
+  const square = Array.from({ length: 21 }, (_, i) => (i % 2 ? '01' : '10').repeat(11).slice(0, 21));
+  assert.equal(ctx.validQrRows(square), square);
+  assert.equal(ctx.validQrRows(square.slice(0, 20)), null);
+  assert.equal(ctx.validQrRows(square.map((row, i) => (i === 3 ? row.slice(1) : row))), null);
+  assert.equal(ctx.validQrRows(square.map((row, i) => (i === 3 ? row.replace('1', '2') : row))), null);
+  assert.equal(ctx.validQrRows('not-a-list'), null);
 });

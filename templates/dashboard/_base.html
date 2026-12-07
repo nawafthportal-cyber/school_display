@@ -529,6 +529,13 @@
         <span>تقويم الإجازات</span>
       </a>
 
+      <a href="{% url 'dashboard:exam_list' %}"
+         class="sidebar-link {% if request.resolver_match.url_name == 'exam_list' or request.resolver_match.url_name == 'exam_detail' or request.resolver_match.url_name == 'exam_day_edit' %}active{% endif %}"
+         {% if request.resolver_match.url_name == 'exam_list' %}aria-current="page"{% elif request.resolver_match.url_name == 'exam_detail' or request.resolver_match.url_name == 'exam_day_edit' %}aria-current="location"{% endif %}>
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span>جدول الاختبارات</span>
+      </a>
+
       <a href="{% url 'dashboard:lessons_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'lessons_list' or request.resolver_match.url_name == 'add_lesson' or request.resolver_match.url_name == 'edit_lesson' %}active{% endif %}"
          {% if request.resolver_match.url_name == 'lessons_list' %}aria-current="page"{% elif request.resolver_match.url_name == 'add_lesson' or request.resolver_match.url_name == 'edit_lesson' %}aria-current="location"{% endif %}>
         <i class="nav-icon fa-solid fa-list-check" aria-hidden="true"></i><span>جميع الحصص</span>

@@ -313,6 +313,11 @@
     dom.alertContainer = $("alertContainer");
     dom.alertTitle = $("alertTitle");
     dom.alertDetails = $("alertDetails");
+    dom.alertMedia = $("alertMedia");
+    dom.alertImage = $("alertImage");
+    dom.alertQr = $("alertQr");
+    dom.alertQrCode = $("alertQrCode");
+    dom.alertQrLabel = $("alertQrLabel");
     dom.occasionThemeDecor = $("occasionThemeDecor");
     dom.occasionThemeBadge = $("occasionThemeBadge");
     dom.occasionThemeBadgeIcon = $("occasionThemeBadgeIcon");
@@ -354,6 +359,8 @@
 
     dom.pcCount = $("pcCount");
     dom.periodClassesTrack = $("periodClassesTrack");
+    dom.periodCardTitle = $("periodCardTitle");
+    dom.examNotice = $("examNotice");
     dom.periodCard = $("periodCard");
 
     dom.sbCount = $("sbCount");
@@ -2208,6 +2215,8 @@
         fromMs: fMs,
         toMs: tMs,
         index: b.index || null,
+        // Exam windows keep their label and badge on locally driven transitions.
+        exam: b.exam === true,
       });
     }
     blocks.sort(function (a, b) { return a.fromMs - b.fromMs; });
@@ -2394,7 +2403,7 @@
     var currentObj = block;
 
     if (stType === "period") {
-      badge = "درس";
+      badge = block.exam ? "اختبار" : "درس";
       title = formatPeriodTitle(block);
       stateObj.label = block.label || title;
     } else if (stType === "break") {
@@ -2451,7 +2460,7 @@
     rt.isPeriodDayWindow = localPeriodDayWindow === null
       ? (stType === "period" || stType === "break" || !!rt.isPeriodDayWindow)
       : localPeriodDayWindow;
-    applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : "");
+    applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : (block.exam ? "exam" : ""));
 
     // Record the currently rendered core state, but do not mark countdown-zero
     // as handled yet. Zero should only be consumed when a boundary transition
@@ -3084,6 +3093,9 @@
   }
 
   function formatPeriodTitle(p) {
+    // Exam windows are numbered 1..n but are not lessons 1..n; they carry
+    // their own title (the subject, or the exam period).
+    if (p && p.exam && safeText(p.label)) return safeText(p.label);
     const idx = getPeriodIndex(p);
     if (!idx) return "الحصة";
 
@@ -3258,6 +3270,12 @@
   }
 
   const BOARD_STATE_PRESENTATION = {
+    exam: {
+      status: "اختبار جارٍ الآن",
+      activity: "الاختبار الحالي",
+      countdownLabel: "ينتهي خلال",
+      glyph: "◉",
+    },
     period: {
       status: "حصة جارية الآن",
       activity: "تفاصيل النشاط",
@@ -3936,7 +3954,7 @@
       }
 
       if (stType === "period") {
-        badge = "درس";
+        badge = nextP.exam ? "اختبار" : "درس";
         title = nextTitle || formatPeriodTitle(nextP);
       } else if (stType === "break") {
         badge = "استراحة";
@@ -3989,7 +4007,7 @@
       rt.isPeriodDayWindow = localPeriodDayWindow === null
         ? (stType === "period" || stType === "break" || !!rt.isPeriodDayWindow)
         : localPeriodDayWindow;
-      applyBoardStatePresentation(stType, rem > 0);
+      applyBoardStatePresentation(stType, rem > 0, stType === "period" && nextP.exam ? "exam" : "");
 
       // Move current standby assignments into their lessons at the local boundary.
       try {
@@ -4499,7 +4517,8 @@
         const body = safeText(x.body || x.details || x.text || x.message || "");
         const id = safeText(x.id || x.pk || "");
         const occasionTheme = safeText(x.occasion_theme || "");
-        return [id, title, body, occasionTheme, x.level || x.kind || x.type || "", x.starts_at || "", x.expires_at || "", x.screen_ids || []];
+        return [id, title, body, occasionTheme, x.level || x.kind || x.type || "", x.starts_at || "", x.expires_at || "", x.screen_ids || [],
+          x.image_url || "", x.link_url || "", x.link_label || ""];
       })
     );
   }
@@ -4625,6 +4644,78 @@
     return textBoxesLayoutKey([dom.alertTitle, dom.alertDetails]);
   }
 
+  // Media URLs come from our own snapshot: same-origin paths or the
+  // protocol-relative media host. Anything else (javascript:, data:) is dropped.
+  function safeMediaUrl(raw) {
+    const url = safeText(raw || "").trim();
+    if (!url) return "";
+    if (/^(https?:)?\/\//i.test(url) || (url.charAt(0) === "/" && url.charAt(1) !== "/")) return url;
+    return "";
+  }
+
+  function validQrRows(rows) {
+    if (!Array.isArray(rows) || rows.length < 21 || rows.length > 177) return null;
+    for (let i = 0; i < rows.length; i++) {
+      if (typeof rows[i] !== "string" || rows[i].length !== rows.length || !/^[01]+$/.test(rows[i])) return null;
+    }
+    return rows;
+  }
+
+  // One SVG path, one unit per module, with a white quiet zone of two modules.
+  function renderQrSvg(host, rows) {
+    const key = rows.join("");
+    if (host.dataset.key === key) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const size = rows.length;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "-2 -2 " + (size + 4) + " " + (size + 4));
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("aria-hidden", "true");
+    const bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("x", "-2");
+    bg.setAttribute("y", "-2");
+    bg.setAttribute("width", String(size + 4));
+    bg.setAttribute("height", String(size + 4));
+    bg.setAttribute("fill", "#ffffff");
+    svg.appendChild(bg);
+    let d = "";
+    for (let y = 0; y < size; y++) {
+      const row = rows[y];
+      for (let x = 0; x < size; x++) {
+        if (row.charAt(x) === "1") d += "M" + x + " " + y + "h1v1h-1z";
+      }
+    }
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "#0f172a");
+    svg.appendChild(path);
+    while (host.firstChild) host.removeChild(host.firstChild);
+    host.appendChild(svg);
+    host.dataset.key = key;
+  }
+
+  function renderAlertMedia(a) {
+    const image = safeMediaUrl(a && a.image_url);
+    const rows = validQrRows(a && a.qr_rows);
+    const hasMedia = !!(image || rows);
+    if (dom.alertContainer) dom.alertContainer.dataset.media = hasMedia ? "1" : "0";
+    if (!dom.alertMedia) return;
+    toggleHidden(dom.alertMedia, !hasMedia);
+    if (dom.alertImage) {
+      if (image) {
+        if (dom.alertImage.getAttribute("src") !== image) dom.alertImage.setAttribute("src", image);
+      } else {
+        dom.alertImage.removeAttribute("src");
+      }
+      toggleHidden(dom.alertImage, !image);
+    }
+    if (dom.alertQr) {
+      toggleHidden(dom.alertQr, !rows);
+      if (rows && dom.alertQrCode) renderQrSvg(dom.alertQrCode, rows);
+      if (dom.alertQrLabel) setTextIfChanged(dom.alertQrLabel, safeText((a && a.link_label) || "") || "امسح الرمز");
+    }
+  }
+
   function showAnnouncement(i, pageIndex) {
     clearNamedTimer("announcement_rotate");
     if (!annList.length) return;
@@ -4638,6 +4729,8 @@
     const title = safeText(a.title || a.heading || "تنبيه");
     const details = safeText(a.body || a.details || a.text || a.message || "—");
     renderAlert(title, details, safeText(a.level || a.kind || a.type || "info"));
+    // Media changes the text box size, so it must be in place before paging.
+    renderAlertMedia(a);
     const layoutKey = nextPtr + "|" + announcementLayoutKey();
     if (!annPages.length || nextPtr !== annPtr || layoutKey !== annLayoutKey) {
       const titles = paginateAnnouncementText(dom.alertTitle, title);
@@ -4725,6 +4818,7 @@
 
     if (!annList.length) {
       annPtr = 0;
+      renderAlertMedia(null);
       setBoardData("announcementEmpty", "1");
       toggleHidden(dom.alertContainer, true);
       return;
@@ -5313,7 +5407,142 @@
     renderStandby((payload && payload.standby) || []);
   }
 
+  // ===== Exam day: the side list shows each stage's exam instead of lessons =====
+  function activeExamDay(payload) {
+    const exams = payload && typeof payload === "object" ? payload.exams : null;
+    if (!exams || typeof exams !== "object" || !Array.isArray(exams.sessions) || !exams.sessions.length) return null;
+    // A snapshot kept from yesterday (offline) must not show yesterday's exams.
+    if (safeText(exams.date) !== _localDateKey(nowMs())) return null;
+    return exams;
+  }
+
+  function hmToMinutes(hm) {
+    const match = /^(\d{1,2}):(\d{2})/.exec(safeText(hm));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+
+  function examSessionStatus(session, nowMinutes) {
+    const from = hmToMinutes(session && session.from);
+    const to = hmToMinutes(session && session.to);
+    if (from === null || to === null) return "upcoming";
+    if (nowMinutes >= to) return "done";
+    if (nowMinutes >= from) return "live";
+    return "upcoming";
+  }
+
+  const EXAM_STATUS_LABELS = { live: "جارٍ الآن", upcoming: "قادم", done: "انتهى" };
+
+  function buildExamItem(session, status) {
+    const item = document.createElement("div");
+    item.className = "slot-item exam-item";
+    item.dataset.examStatus = status;
+    item.setAttribute("role", "listitem");
+
+    const top = document.createElement("div");
+    top.className = "slot-top";
+    const badges = document.createElement("div");
+    badges.className = "slot-badges";
+    const stage = document.createElement("span");
+    stage.className = "slot-class";
+    stage.textContent = safeText(session.stage || "—");
+    const subject = document.createElement("span");
+    subject.className = "slot-subject";
+    subject.textContent = safeText(session.subject || "—");
+    badges.appendChild(stage);
+    badges.appendChild(subject);
+    top.appendChild(badges);
+    const chip = document.createElement("span");
+    chip.className = "slot-period exam-status";
+    chip.textContent = EXAM_STATUS_LABELS[status] || "";
+    top.appendChild(chip);
+
+    const row = document.createElement("div");
+    row.className = "slot-teacher";
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = "الوقت";
+    const time = document.createElement("span");
+    time.className = "name";
+    time.textContent = fmtTimeRange(session.from, session.to);
+    row.appendChild(label);
+    row.appendChild(time);
+    if (safeText(session.location)) {
+      const location = document.createElement("span");
+      location.className = "exam-location";
+      location.textContent = safeText(session.location);
+      row.appendChild(location);
+    }
+
+    item.appendChild(top);
+    item.appendChild(row);
+    return item;
+  }
+
+  function renderExamSessions(exams) {
+    const wall = serverWallNowDate();
+    const nowMinutes = wall.getUTCHours() * 60 + wall.getUTCMinutes();
+    const sessions = exams.sessions.slice().sort(function (a, b) {
+      return (hmToMinutes(a.from) || 0) - (hmToMinutes(b.from) || 0) || (Number(a.stage_order) || 0) - (Number(b.stage_order) || 0);
+    });
+    const statuses = sessions.map(function (session) { return examSessionStatus(session, nowMinutes); });
+
+    setTextIfChanged(dom.periodCardTitle, "اختبارات اليوم");
+    if (dom.periodClassesTrack) dom.periodClassesTrack.setAttribute("aria-label", "قائمة اختبارات اليوم");
+    const notice = safeText(exams.quiet_notice || "");
+    if (dom.examNotice) {
+      setTextIfChanged(dom.examNotice, notice);
+      toggleHidden(dom.examNotice, !notice);
+    }
+    if (dom.pcCount) setTextIfChanged(dom.pcCount, String(sessions.length));
+    setBoardData("examDay", "1");
+    setBoardData("periodCount", String(sessions.length));
+    setBoardData("periodEmpty", "0");
+    refreshAdaptiveLayout();
+
+    // Re-render exactly when the next stage starts or finishes, so a stage that
+    // ends before the shared window still flips to "انتهى" on time.
+    let nextChange = null;
+    sessions.forEach(function (session) {
+      [hmToMinutes(session.from), hmToMinutes(session.to)].forEach(function (m) {
+        if (m !== null && m > nowMinutes && (nextChange === null || m < nextChange)) nextChange = m;
+      });
+    });
+    if (nextChange !== null) {
+      const delayMs = ((nextChange - nowMinutes) * 60 - wall.getUTCSeconds()) * 1000 + 250;
+      setNamedTimer("exam_status", function () {
+        renderPeriodClasses([]);
+      }, Math.max(1000, delayMs), "exam_status_change");
+    } else {
+      clearNamedTimer("exam_status");
+    }
+
+    if (!dom.periodClassesTrack || !periodsScroller) return;
+    const sig = ["exam", exams.id, exams.date, JSON.stringify(sessions), statuses.join(",")].join("|");
+    periodsScroller.render(sig, () => {
+      const list = document.createElement("div");
+      list.className = "lesson-list exam-list";
+      list.dataset.rows = String(sessions.length);
+      list.setAttribute("role", "list");
+      list.setAttribute("aria-label", "اختبارات اليوم");
+      sessions.forEach(function (session, index) {
+        list.appendChild(buildExamItem(session, statuses[index]));
+      });
+      return list;
+    });
+  }
+
   function renderPeriodClasses(items) {
+    const exams = screenFlag("screenShowPeriodClasses", true) ? activeExamDay(lastPayloadForFiltering) : null;
+    if (exams) {
+      renderExamSessions(exams);
+      return;
+    }
+    clearNamedTimer("exam_status");
+    setBoardData("examDay", "0");
+    setTextIfChanged(dom.periodCardTitle, "حصص جارية");
+    if (dom.periodClassesTrack) dom.periodClassesTrack.setAttribute("aria-label", "قائمة الحصص الجارية");
+    if (dom.examNotice) toggleHidden(dom.examNotice, true);
+
     const raw = canShowSchoolDayBoards() && screenFlag("screenShowPeriodClasses", true) && Array.isArray(items)
       ? items.slice()
       : [];
@@ -5371,7 +5600,11 @@
   }
 
   function renderStandby(items) {
-    const visible = !rt.dayOver && canShowSchoolDayBoards() && screenFlag("screenShowStandby", true);
+    // Standby cover is keyed to lesson numbers; on an exam day that replaces
+    // the timetable, window 2 is not lesson 2, so the list would mislead.
+    const examDay = activeExamDay(lastPayloadForFiltering);
+    const visible = !(examDay && examDay.replaces_timetable) &&
+      !rt.dayOver && canShowSchoolDayBoards() && screenFlag("screenShowStandby", true);
     const groups = standbyGroups(visible && Array.isArray(items) ? items : [], nowMs());
     const sections = [["current", "الآن"], ["later", "لاحقًا اليوم"], ["unplaced", "تكليفات اليوم"]];
     const count = groups.current.length + groups.later.length + groups.unplaced.length;
@@ -6253,7 +6486,8 @@
 
     applyBoardStatePresentation(
       stType,
-      hasActiveCountdown && typeof countdownSeconds === "number" && countdownSeconds > 0
+      hasActiveCountdown && typeof countdownSeconds === "number" && countdownSeconds > 0,
+      stType === "period" && ((current && current.exam) || s.exam) ? "exam" : ""
     );
 
     if ((stType === "period" || stType === "break") && stateFrom && stateTo) {
@@ -6276,8 +6510,8 @@
       setTextIfChanged(dom.boardStatusText, "بانتظار تحديث الجدول");
       setTextIfChanged(dom.countdownLabel, "جدول غير مؤكد");
     } else if (stType === "period") {
-      badge = "درس";
-      title = formatPeriodTitle(current);
+      badge = (current && current.exam) || s.exam ? "اختبار" : "درس";
+      title = formatPeriodTitle(current && current.exam ? current : (s.exam ? s : current));
     } else if (stType === "break") {
       badge = "استراحة";
       title = safeText(s.label || "استراحة");

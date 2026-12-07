@@ -101,7 +101,7 @@ def ann_create(request):
     if response:
         return response
     if request.method == "POST":
-        form = AnnouncementForm(request.POST, school=school)
+        form = AnnouncementForm(request.POST, request.FILES, school=school)
         if form.is_valid():
             ann = form.save(commit=False)
             ann.school = school
@@ -384,7 +384,7 @@ def ann_edit(request, pk: int):
         return response
     obj = get_object_or_404(Announcement, pk=pk, school=school)
     if request.method == "POST":
-        form = AnnouncementForm(request.POST, instance=obj, school=school)
+        form = AnnouncementForm(request.POST, request.FILES, instance=obj, school=school)
         if form.is_valid():
             form.save()
             _invalidate_display_cache(school)

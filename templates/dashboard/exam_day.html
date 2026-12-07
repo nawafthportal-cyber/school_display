@@ -1,0 +1,154 @@
+{% extends "dashboard/_base.html" %}
+
+{% block title %}اختبارات {{ day_label }}{% endblock %}
+{% block page_title %}اختبارات {{ day_label }}{% endblock %}
+{% block page_area %}{{ schedule.title }}{% endblock %}
+{% block page_description %}اكتب مادة كل مرحلة. اترك المادة فارغة للمرحلة التي لا تختبر اليوم.{% endblock %}
+
+{% block page_actions %}
+  <div class="dp-toolbar__actions">
+    {% if previous_day %}
+      <a href="{% url 'dashboard:exam_day_edit' schedule.pk previous_day|date:'Y-m-d' %}" class="dp-btn dp-btn--ghost">
+        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>اليوم السابق</span>
+      </a>
+    {% endif %}
+    <a href="{% url 'dashboard:exam_detail' schedule.pk %}" class="dp-btn dp-btn--ghost">
+      <i class="fa-solid fa-calendar-days" aria-hidden="true"></i><span>كل الأيام</span>
+    </a>
+    {% if next_day %}
+      <a href="{% url 'dashboard:exam_day_edit' schedule.pk next_day|date:'Y-m-d' %}" class="dp-btn dp-btn--ghost">
+        <span>اليوم التالي</span><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      </a>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block extra_css %}{% include "dashboard/_exam_styles.html" %}
+<style>
+  .exd-defaults { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; padding: .95rem; }
+  .exd-defaults label { display: grid; gap: .3rem; font-size: .74rem; font-weight: 900; color: var(--dp-ink); }
+  .exd-defaults .exs-input { width: 8.5rem; }
+  .exd-defaults p { flex-basis: 100%; margin: 0; color: var(--dp-muted); font-size: .72rem; font-weight: 700; }
+  .exd-table .exs-input { min-width: 0; }
+  .exd-table td:first-child { font-weight: 900; color: var(--dp-ink); white-space: nowrap; }
+  .exd-time { width: 7.5rem; }
+  @media (max-width: 48rem) {
+    .exd-table, .exd-table tbody, .exd-table tr, .exd-table td { display: block; width: 100%; min-width: 0; }
+    .exd-table thead { display: none; }
+    .exd-table tr { padding: .6rem .2rem; border-bottom: 1px solid var(--dp-line); }
+    .exd-table td { padding: .25rem .5rem; border: 0; }
+    .exd-table td[data-label]::before { content: attr(data-label); display: block; font-size: .68rem; color: var(--dp-muted); font-weight: 900; }
+    .exd-time { width: 100%; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="post" class="exs" id="examDayForm" novalidate>
+  {% csrf_token %}
+
+  {% if not rows %}
+    <section class="dp-surface exs-empty">
+      <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+      لا توجد مراحل في هذه الفترة. أضفها من <a href="{% url 'dashboard:exam_detail' schedule.pk %}">إعدادات الفترة</a>.
+    </section>
+  {% else %}
+  <section class="dp-surface">
+    <div class="exd-defaults">
+      <label>يبدأ الاختبار
+        <input type="time" name="default_from" value="{{ default_from }}" class="exs-input" id="defaultFrom">
+      </label>
+      <label>ينتهي
+        <input type="time" name="default_to" value="{{ default_to }}" class="exs-input" id="defaultTo">
+      </label>
+      <button type="button" class="dp-btn dp-btn--ghost" id="applyDefaults">
+        <i class="fa-solid fa-clock" aria-hidden="true"></i>
+        تطبيق الوقت على كل المراحل
+      </button>
+      <p>الوقت يُملأ تلقائيًا لكل مرحلة تكتب مادتها، ويمكن تغييره لمرحلة بعينها في جدولها.</p>
+    </div>
+  </section>
+
+  <section class="dp-surface">
+    <div class="exs-table-wrap">
+      <table class="exs-table exd-table">
+        <thead>
+          <tr>
+            <th scope="col">المرحلة</th>
+            <th scope="col">المادة</th>
+            <th scope="col">يبدأ</th>
+            <th scope="col">ينتهي</th>
+            <th scope="col">اللجان أو القاعة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="{% if row.error %}exs-row-error{% endif %}">
+              <td>{{ row.stage.name }}{% if row.error %}<div class="exs-error" role="alert">{{ row.error }}</div>{% endif %}</td>
+              <td data-label="المادة">
+                <input type="text" name="subject_{{ row.stage.pk }}" value="{{ row.subject }}" maxlength="80"
+                       class="exs-input" list="examSubjects" data-subject aria-label="مادة {{ row.stage.name }}" placeholder="بلا اختبار">
+              </td>
+              <td data-label="يبدأ">
+                <input type="time" name="from_{{ row.stage.pk }}" value="{{ row.from }}" class="exs-input exd-time" data-from aria-label="بداية اختبار {{ row.stage.name }}">
+              </td>
+              <td data-label="ينتهي">
+                <input type="time" name="to_{{ row.stage.pk }}" value="{{ row.to }}" class="exs-input exd-time" data-to aria-label="نهاية اختبار {{ row.stage.name }}">
+              </td>
+              <td data-label="اللجان أو القاعة">
+                <input type="text" name="location_{{ row.stage.pk }}" value="{{ row.location }}" maxlength="80"
+                       class="exs-input" aria-label="لجان {{ row.stage.name }}" placeholder="اختياري">
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <datalist id="examSubjects">
+      {% for subject in subject_suggestions %}<option value="{{ subject }}"></option>{% endfor %}
+    </datalist>
+  </section>
+
+  <div class="exs-actions">
+    {% if next_day %}
+      <button type="submit" name="next" value="following" class="dp-btn dp-btn--ghost">
+        حفظ والانتقال لليوم التالي
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      </button>
+    {% endif %}
+    <button type="submit" class="dp-btn dp-btn--primary">
+      <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+      حفظ اختبارات اليوم
+    </button>
+  </div>
+  {% endif %}
+</form>
+<script nonce="{{ csp_nonce }}">
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('examDayForm');
+  var defaultFrom = document.getElementById('defaultFrom');
+  var defaultTo = document.getElementById('defaultTo');
+  if (!form || !defaultFrom) return;
+  function rowInputs(row) {
+    return { subject: row.querySelector('[data-subject]'), from: row.querySelector('[data-from]'), to: row.querySelector('[data-to]') };
+  }
+  // Typing a subject fills that row's empty times from the defaults.
+  form.querySelectorAll('tbody tr').forEach(function (row) {
+    var inputs = rowInputs(row);
+    inputs.subject.addEventListener('input', function () {
+      if (!inputs.subject.value.trim()) return;
+      if (!inputs.from.value) inputs.from.value = defaultFrom.value;
+      if (!inputs.to.value) inputs.to.value = defaultTo.value;
+    });
+  });
+  document.getElementById('applyDefaults').addEventListener('click', function () {
+    form.querySelectorAll('tbody tr').forEach(function (row) {
+      var inputs = rowInputs(row);
+      if (!inputs.subject.value.trim()) return;
+      inputs.from.value = defaultFrom.value;
+      inputs.to.value = defaultTo.value;
+    });
+  });
+});
+</script>
+{% endblock %}

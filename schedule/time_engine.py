@@ -9,6 +9,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from schedule.closures import LOOKAHEAD_DAYS, closed_dates, closure_title_on, closure_titles
+from schedule.exams import exam_day_for, exam_payload, exam_timeline
 from schedule.models import (
     Break,
     DEFAULT_DISPLAY_AFTER_BADGE,
@@ -493,9 +494,19 @@ def build_day_snapshot(settings, now=None):
     # One bounded, revision-keyed read serves today, next school day and offline
     # metadata. It is scoped by settings PK even for schools without a tenant.
     closures = closure_titles(settings, start=reference_date, days=LOOKAHEAD_DAYS)
+    # الإجازة تغلب الاختبار: يوم مسجّل إجازةً لا يُعرض فيه جدول اختبار.
+    exam_day = None
+    if reference_date.isoformat() not in closures:
+        try:
+            exam_day = exam_day_for(getattr(settings, "school_id", None), reference_date)
+        except Exception:
+            logger.exception("exam_day_lookup_failed settings_id=%s", getattr(settings, "pk", None))
     snapshot = _build_day_snapshot(
         settings, now=local_now, active_days_index=active_days_index, closure_titles_by_date=closures,
+        exam_day=exam_day,
     )
+    if exam_day is not None and isinstance(snapshot, dict):
+        snapshot["exams"] = exam_payload(exam_day, reference_date)
 
     try:
         meta = snapshot.get("meta") if isinstance(snapshot, dict) else None
@@ -519,6 +530,7 @@ def build_day_snapshot(settings, now=None):
 def _build_day_snapshot(
     settings, now=None, *, active_days_index: dict[int, list] | None = None,
     closure_titles_by_date: dict[str, str] | None = None,
+    exam_day: dict | None = None,
 ):
     if now is None:
         now = timezone.localtime()
@@ -685,6 +697,12 @@ def _build_day_snapshot(
         }
 
     timeline = _build_timeline_for_days(days, today, tz)
+    if exam_day is not None and exam_day["schedule"].replaces_timetable:
+        # يوم الاختبار لا حصص فيه: تُبنى نافذة الدوام والعدّاد والجرس من
+        # مواعيد الاختبار نفسها.
+        exam_blocks = exam_timeline(exam_day["sessions"], today, tz)
+        if exam_blocks:
+            timeline = exam_blocks
 
     if not timeline:
         # Optimization: Strict stop if empty timeline (reduced to 15m)
@@ -835,6 +853,8 @@ def _build_day_snapshot(
         # server-side merge can build period_classes without fragile time matching.
         if block.get("kind") == "period":
             out["index"] = block.get("index")
+        if block.get("exam"):
+            out["exam"] = True
         return out
 
     day_path = []
@@ -851,6 +871,8 @@ def _build_day_snapshot(
             block["index"] = b.get("index")
             block["class"] = b.get("class")
             block["teacher"] = b.get("teacher")
+        if b.get("exam"):
+            block["exam"] = True
         day_path.append(block)
 
     # state
@@ -864,6 +886,8 @@ def _build_day_snapshot(
         }
         if current.get("kind") == "period":
             state["period_index"] = current.get("index")
+        if current.get("exam"):
+            state["exam"] = True
     elif next_item:
         first = timeline[0]
         if now < first["start"]:

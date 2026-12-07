@@ -288,6 +288,30 @@ def clear_display_cache_on_closure_change(sender, instance, **kwargs):
     _bump_and_invalidate(school_id=school_id, reason=sender.__name__, model_label="schedule.SchoolClosure")
 
 
+try:
+    from schedule.models import ExamSchedule, ExamSession, ExamStage
+
+    @receiver(post_save, sender=ExamSchedule)
+    @receiver(post_delete, sender=ExamSchedule)
+    def clear_display_cache_on_exam_schedule_change(sender, instance, **kwargs):
+        school_id = int(getattr(instance, "school_id", 0) or 0)
+        _bump_and_invalidate(school_id=school_id, reason=sender.__name__, model_label="schedule.ExamSchedule")
+
+    @receiver(post_save, sender=ExamStage)
+    @receiver(post_delete, sender=ExamStage)
+    @receiver(post_save, sender=ExamSession)
+    @receiver(post_delete, sender=ExamSession)
+    def clear_display_cache_on_exam_detail_change(sender, instance, **kwargs):
+        # Cascading deletes reach here after the parent row is gone; the
+        # schedule's own signal already covered that school.
+        schedule = ExamSchedule.objects.filter(pk=getattr(instance, "schedule_id", None)).only("school_id").first()
+        if schedule is None:
+            return
+        _bump_and_invalidate(school_id=schedule.school_id, reason=sender.__name__, model_label=f"schedule.{sender.__name__}")
+except Exception:
+    ExamSchedule = None
+
+
 @receiver(post_save, sender=Period)
 @receiver(post_delete, sender=Period)
 def clear_display_cache_on_period_change(sender, instance, **kwargs):

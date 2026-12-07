@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import auth_views, support_views, two_factor_views, views, views_pairing, views_screens, views_themes
+from . import auth_views, support_views, two_factor_views, views, views_exams, views_pairing, views_screens, views_themes
 from mailcenter import dashboard_views as mail_views
 from .receipt_views import subscription_receipt
 from .views_document_import import school_document_import
@@ -64,6 +64,10 @@ urlpatterns = [
     # تقويم الإجازات: البُعد الذي يجهله الجدول الأسبوعي — التاريخ.
     path("closures/", views.closures_list, name="closures_list"),
     path("closures/<int:pk>/delete/", views.closure_delete, name="closure_delete"),
+    path("exams/", views_exams.exam_list, name="exam_list"),
+    path("exams/<int:pk>/", views_exams.exam_detail, name="exam_detail"),
+    path("exams/<int:pk>/day/<str:day>/", views_exams.exam_day_edit, name="exam_day_edit"),
+    path("exams/<int:pk>/delete/", views_exams.exam_delete, name="exam_delete"),
     path("days/<int:weekday>/", views.day_edit, name="day_edit"),
     path("days/<int:weekday>/toggle/", views.day_toggle, name="day_toggle"),
     path("days/<int:weekday>/autofill/", views.day_autofill, name="day_autofill"),

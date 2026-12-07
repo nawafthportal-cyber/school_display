@@ -1,0 +1,112 @@
+{% extends "dashboard/_base.html" %}
+
+{% block title %}{{ schedule.title }}{% endblock %}
+{% block page_title %}{{ schedule.title }}{% endblock %}
+{% block page_area %}جدول الاختبارات{% endblock %}
+{% block page_description %}افتح أي يوم واكتب لكل مرحلة مادتها ووقتها. اليوم الذي لا تُدخل له اختبارات يبقى يوم دراسة عاديًا.{% endblock %}
+
+{% block page_actions %}
+  <div class="dp-toolbar__actions">
+    <a href="{% url 'dashboard:exam_list' %}" class="dp-btn dp-btn--ghost">
+      <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+      <span>كل الفترات</span>
+    </a>
+  </div>
+{% endblock %}
+
+{% block extra_css %}{% include "dashboard/_exam_styles.html" %}{% endblock %}
+
+{% block content %}
+<div class="exs">
+
+  <section class="dp-surface exs-note">
+    <span class="exs-note__icon" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+    <div class="dp-min0">
+      <span class="dp-eyebrow dp-eyebrow--plain">
+        {% if status == 'current' %}جارية الآن{% elif status == 'upcoming' %}قادمة{% elif status == 'paused' %}موقوفة{% else %}انتهت{% endif %}
+      </span>
+      <h2 style="margin:.25rem 0 0;font-size:.98rem;font-weight:900;color:var(--dp-ink)">
+        من <bdi dir="ltr">{{ schedule.start_date|date:"Y-m-d" }}</bdi> إلى <bdi dir="ltr">{{ schedule.end_date|date:"Y-m-d" }}</bdi> —
+        {% if exam_day_count %}أيام الاختبار المُدخلة: {{ exam_day_count }} من {{ days|length }}{% else %}لم تُدخل اختبارات بعد{% endif %}
+      </h2>
+      <p style="margin:.2rem 0 0;color:var(--dp-muted);font-size:.75rem;line-height:1.85">
+        عدد المراحل: {{ stage_items|length }}.
+        {% if schedule.replaces_timetable %}في أيام الاختبار تعرض الشاشات مواعيد الاختبار بدل الحصص.{% else %}الجدول الدراسي يبقى ظاهرًا، وتُعرض الاختبارات في قائمة جانبية فقط.{% endif %}
+      </p>
+    </div>
+  </section>
+
+  <section class="dp-surface">
+    <div class="exs-table-wrap">
+      <table class="exs-table">
+        <thead>
+          <tr>
+            <th scope="col">اليوم</th>
+            <th scope="col">التاريخ</th>
+            <th scope="col">المواد</th>
+            <th scope="col">الوقت</th>
+            <th scope="col">المراحل</th>
+            <th scope="col"><span class="sr-only">إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for day in days %}
+            <tr class="{% if day.is_past %}is-past{% endif %}{% if day.is_today %} is-today{% endif %}">
+              <td style="font-weight:900">{{ day.weekday }}{% if day.is_today %} <span class="exs-badge exs-badge--current">اليوم</span>{% endif %}</td>
+              <td class="exs-num">{{ day.date|date:"Y-m-d" }}</td>
+              <td>{% if day.subjects %}{{ day.subjects|join:"، " }}{% else %}<span class="exs-muted">بلا اختبار</span>{% endif %}</td>
+              <td class="exs-num" dir="ltr" style="text-align:end">{% if day.start %}{{ day.start|time:"H:i" }} – {{ day.end|time:"H:i" }}{% endif %}</td>
+              <td class="exs-num">{% if day.sessions %}{{ day.sessions|length }}{% endif %}</td>
+              <td style="text-align:end">
+                <a href="{% url 'dashboard:exam_day_edit' schedule.pk day.date|date:'Y-m-d' %}" class="dp-btn dp-btn--ghost">
+                  <i class="fa-solid {% if day.sessions %}fa-pen{% else %}fa-plus{% endif %}" aria-hidden="true"></i>
+                  {% if day.sessions %}تعديل{% else %}إدخال{% endif %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="dp-surface" {% if form.errors %}open{% endif %}>
+    <summary style="padding:.95rem;font-weight:900;cursor:pointer;color:var(--dp-ink)">إعدادات الفترة والمراحل</summary>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="exs-grid">
+        <div class="exs-fields">
+          {% if form.non_field_errors %}
+            <div class="dp-note dp-note--amber" role="alert">
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+              <div><p>{{ form.non_field_errors|join:" — " }}</p></div>
+            </div>
+          {% endif %}
+          {% include "dashboard/_field.html" with field=form.title only %}
+          <div class="exs-dates">
+            {% include "dashboard/_field.html" with field=form.start_date only %}
+            {% include "dashboard/_field.html" with field=form.end_date only %}
+          </div>
+          {% include "dashboard/_field.html" with field=form.quiet_notice hint="تظهر أعلى قائمة الاختبارات على الشاشة. اتركها فارغة لإخفائها." only %}
+          {% include "dashboard/_switch.html" with field=form.replaces_timetable only %}
+          {% include "dashboard/_switch.html" with field=form.is_active hint="الفترة الموقوفة تبقى محفوظة ولا تظهر على الشاشات." only %}
+        </div>
+        {% include "dashboard/_exam_stage_editor.html" %}
+      </div>
+      <div class="exs-actions">
+        <button type="submit"
+                formaction="{% url 'dashboard:exam_delete' schedule.pk %}"
+                class="dp-btn dp-btn--ghost" style="color:#b42318;margin-inline-end:auto"
+                data-confirm="حذف «{{ schedule.title }}» بجميع مراحلها واختباراتها؟ لا يمكن التراجع.">
+          <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+          حذف الفترة
+        </button>
+        <button type="submit" class="dp-btn dp-btn--primary">
+          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+          حفظ الإعدادات
+        </button>
+      </div>
+    </form>
+  </details>
+</div>
+{% endblock %}

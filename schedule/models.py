@@ -553,6 +553,142 @@ class SchoolClosure(models.Model):
         )
 
 
+class ExamSchedule(models.Model):
+    """فترة اختبارات بتواريخها: مراحلها وجلساتها اليومية.
+
+    الجدول الأسبوعي يعرف الحصص، وأيام الاختبار لا حصص فيها. عند تفعيل
+    ``replaces_timetable`` تبني الشاشة يومها من جلسات الاختبار بدل الحصص،
+    فيعمل العدّاد والجرس ومسار اليوم على مواعيد الاختبار نفسها.
+    """
+
+    MAX_STAGES = 15
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="exam_schedules",
+        verbose_name="المدرسة",
+    )
+    title = models.CharField(
+        "اسم فترة الاختبارات",
+        max_length=120,
+        help_text="مثال: اختبارات نهاية الفصل الدراسي الأول.",
+    )
+    start_date = models.DateField("من تاريخ")
+    end_date = models.DateField("إلى تاريخ")
+    replaces_timetable = models.BooleanField(
+        "إيقاف الجدول الدراسي في أيام الاختبار",
+        default=True,
+        help_text="تعرض الشاشة مواعيد الاختبار بدل الحصص في كل يوم فيه اختبار.",
+    )
+    quiet_notice = models.CharField(
+        "رسالة الهدوء على الشاشة",
+        max_length=80,
+        blank=True,
+        default="يرجى الهدوء — اختبارات",
+    )
+    is_active = models.BooleanField("مفعّلة", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "فترة اختبارات"
+        verbose_name_plural = "فترات الاختبارات"
+        ordering = ("-start_date", "-id")
+        indexes = [
+            models.Index(fields=("school", "start_date", "end_date"), name="ix_exam_schedule_range"),
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    def clean(self):
+        super().clean()
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": "تاريخ النهاية قبل تاريخ البداية."})
+        if self.start_date and self.end_date and (self.end_date - self.start_date).days > 92:
+            raise ValidationError({"end_date": "فترة الاختبارات لا تتجاوز ثلاثة أشهر."})
+
+    def covers(self, day: date) -> bool:
+        return bool(
+            self.is_active
+            and self.start_date
+            and self.end_date
+            and self.start_date <= day <= self.end_date
+        )
+
+    @property
+    def days_count(self) -> int:
+        if not self.start_date or not self.end_date:
+            return 0
+        return (self.end_date - self.start_date).days + 1
+
+
+class ExamStage(models.Model):
+    """مرحلة أو صف يختبر في هذه الفترة (حتى 15 مرحلة)."""
+
+    schedule = models.ForeignKey(
+        ExamSchedule,
+        on_delete=models.CASCADE,
+        related_name="stages",
+        verbose_name="فترة الاختبارات",
+    )
+    name = models.CharField("المرحلة", max_length=60)
+    order = models.PositiveSmallIntegerField("الترتيب", default=0)
+
+    class Meta:
+        verbose_name = "مرحلة اختبار"
+        verbose_name_plural = "مراحل الاختبار"
+        ordering = ("order", "id")
+        constraints = [
+            models.UniqueConstraint(fields=("schedule", "name"), name="uniq_exam_stage_name"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ExamSession(models.Model):
+    """اختبار مرحلة واحدة في يوم واحد."""
+
+    schedule = models.ForeignKey(
+        ExamSchedule,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+        verbose_name="فترة الاختبارات",
+    )
+    stage = models.ForeignKey(
+        ExamStage,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+        verbose_name="المرحلة",
+    )
+    date = models.DateField("التاريخ")
+    subject = models.CharField("المادة", max_length=80)
+    starts_at = models.TimeField("يبدأ")
+    ends_at = models.TimeField("ينتهي")
+    location = models.CharField("اللجان أو القاعة", max_length=80, blank=True, default="")
+
+    class Meta:
+        verbose_name = "جلسة اختبار"
+        verbose_name_plural = "جلسات الاختبار"
+        ordering = ("date", "starts_at", "stage__order", "id")
+        indexes = [
+            models.Index(fields=("schedule", "date"), name="ix_exam_session_day"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=("stage", "date", "starts_at"), name="uniq_exam_session_slot"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stage} — {self.subject} ({self.date})"
+
+    def clean(self):
+        super().clean()
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "وقت النهاية يجب أن يكون بعد وقت البداية."})
+
+
 # ============================================================
 # Core Entities
 # ============================================================

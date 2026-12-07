@@ -3833,3 +3833,71 @@ body[data-board-shape="compact"] .duty-heading h2 { font-size: 21px; }
 body[data-board-shape="compact"] #fitStage .duty-name,
 body[data-board-shape="compact"] #fitStage .duty-location { font-size: 22px; }
 body[data-board-shape="compact"] #fitStage .duty-role { font-size: 17px; }
+
+/* ===== Exam day: the current-lessons card lists each stage's exam ===== */
+#fitStage .exam-notice {
+    padding: 8px 18px; font-size: 22px; font-weight: 700; line-height: 1.4; text-align: center;
+    color: var(--sign-heading); background: var(--board-tint-1); border-bottom: 1px solid var(--sign-hairline);
+}
+#boardSideColumn .exam-item .exam-status { white-space: nowrap; }
+#boardSideColumn .exam-item[data-exam-status="live"] .exam-status {
+    color: var(--sign-heading); border-color: var(--accent-main); background: var(--board-tint-1);
+}
+#boardSideColumn .exam-item[data-exam-status="live"] .exam-status::before {
+    content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 7px;
+    border-radius: 50%; background: var(--accent-main); vertical-align: middle;
+}
+#boardSideColumn .exam-item[data-exam-status="done"] { opacity: .62; }
+#boardSideColumn .exam-item .slot-teacher .name { font-variant-numeric: tabular-nums; }
+#boardSideColumn .exam-item .exam-location {
+    margin-inline-start: auto; color: var(--sign-ink); font-size: var(--slot-meta);
+    overflow-wrap: anywhere;
+}
+
+/* ===== Announcement media: the card grows so a QR code scans from the room =====
+   With media the card becomes a grid: title above the body text on the start
+   side, image and QR code in a fixed column on the end side. The details box
+   is display:contents so its two children join that grid directly. */
+#fitStage #alertContainer .alert-media.u-hidden,
+#fitStage #alertContainer .alert-media .u-hidden { display: none !important; }
+body[data-board-shape] #alertContainer[data-media="1"] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    flex-basis: 236px; min-height: 236px; max-height: 236px;
+}
+body[data-board-shape] #alertContainer[data-media="1"] > div:first-child {
+    grid-column: 1; grid-row: 1; padding: 10px 22px 4px !important;
+    border-inline-end: 0; border-bottom: 0 !important; background: transparent !important;
+}
+body[data-board-shape] #alertContainer[data-media="1"] > div:last-child { display: contents; }
+body[data-board-shape] #alertContainer[data-media="1"] #alertTitle { height: 40px; font-weight: 800; }
+body[data-board-shape] #alertContainer[data-media="1"] #alertDetails {
+    grid-column: 1; grid-row: 2; height: 144px; padding: 0 22px; align-content: start;
+}
+#fitStage #alertContainer[data-media="1"] .alert-media {
+    grid-column: 2; grid-row: 1 / span 2;
+    display: flex; align-items: stretch; gap: 14px; height: 212px; padding: 12px; margin: 0;
+}
+#fitStage .alert-media__image {
+    display: block; height: 100%; width: auto; max-width: 300px; min-width: 0;
+    object-fit: contain; border-radius: 10px; background: rgba(15, 23, 42, .55);
+}
+#fitStage .alert-media__qr { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
+#fitStage .alert-media__code { flex: none; width: 178px; height: 178px; }
+#fitStage .alert-media__code svg { display: block; width: 100%; height: 100%; border-radius: 8px; }
+#fitStage .alert-media__qr figcaption {
+    max-width: 178px; font-size: 18px; font-weight: 700; line-height: 1.2; text-align: center;
+    color: var(--sign-heading); overflow-wrap: anywhere;
+}
+body[data-board-shape="compact"] #alertContainer[data-media="1"] {
+    flex-basis: 200px; min-height: 200px; max-height: 200px;
+}
+body[data-board-shape="compact"] #alertContainer[data-media="1"] #alertDetails { height: 108px; }
+body[data-board-shape="compact"] #fitStage #alertContainer[data-media="1"] .alert-media { height: 176px; padding: 10px; gap: 10px; }
+body[data-board-shape="compact"] #fitStage .alert-media__code { width: 146px; height: 146px; }
+body[data-board-shape="compact"] #fitStage .alert-media__image { max-width: 220px; }
+/* The page counter sits under the text column, not over the QR caption. */
+body[data-board-shape] #alertContainer[data-media="1"][data-paginated="1"]::after { left: auto; right: 22px; bottom: 4px; }
+/* A narrow board keeps the QR code and gives the image's width back to the text. */
+body[data-board-shape="compact"] #fitStage #alertContainer[data-media="1"] .alert-media__image { display: none !important; }

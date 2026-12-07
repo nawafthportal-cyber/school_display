@@ -71,6 +71,14 @@ def _validate_excellence_photo_extension(value: Any) -> None:
         )
 
 
+def _announcement_upload_to(instance: "Announcement", filename: str) -> str:
+    """مسار صورة التنبيه: announcements/YYYY/MM/<uuid4><ext>."""
+    _, ext = os.path.splitext(filename)
+    ext = (ext or "").lower()[:10]
+    now = datetime.now()
+    return f"announcements/{now:%Y}/{now:%m}/{uuid.uuid4().hex}{ext or '.jpg'}"
+
+
 # ===========================
 # Announcement
 # ===========================
@@ -152,6 +160,28 @@ class Announcement(models.Model):
         blank=True,
         help_text="اتركها فارغة لعرض التنبيه على جميع شاشات المدرسة.",
     )
+    image = models.ImageField(
+        "صورة مرفقة",
+        upload_to=_announcement_upload_to,
+        blank=True,
+        null=True,
+        validators=[_validate_excellence_photo_extension],
+        help_text="اختيارية. الصيغ المدعومة: JPG / JPEG / PNG / WEBP.",
+    )
+    link_url = models.URLField(
+        "رابط رمز QR",
+        max_length=300,
+        blank=True,
+        default="",
+        help_text="اختياري. تعرض الشاشة رمز QR يفتح هذا الرابط من الجوال.",
+    )
+    link_label = models.CharField(
+        "عبارة تحت الرمز",
+        max_length=40,
+        blank=True,
+        default="",
+        help_text="مثال: امسح للتسجيل.",
+    )
     starts_at = models.DateTimeField("يظهر من", default=timezone.now)
     expires_at = models.DateTimeField("ينتهي في", blank=True, null=True)
     is_active = models.BooleanField("مفعّل", default=True)
@@ -216,7 +246,19 @@ class Announcement(models.Model):
             "starts_at": self.starts_at.isoformat() if self.starts_at else None,
             "expires_at": self.expires_at.isoformat() if self.expires_at else None,
             "active": self.active_now,
+            "image_url": self.image_src,
+            "link_url": self.link_url or "",
+            "link_label": self.link_label or "",
         }
+
+    @property
+    def image_src(self) -> Optional[str]:
+        try:
+            if self.image and hasattr(self.image, "url"):
+                return self.image.url
+        except ValueError:
+            pass
+        return None
 
 
 class EmergencyAlert(models.Model):

@@ -1,0 +1,106 @@
+{% extends "dashboard/_base.html" %}
+
+{% block title %}جدول الاختبارات{% endblock %}
+{% block page_title %}جدول الاختبارات{% endblock %}
+{% block page_area %}الجدول والبيانات{% endblock %}
+{% block page_description %}أنشئ فترة الاختبارات ومراحلها، ثم أدخل اختبارات كل يوم. في أيام الاختبار تعرض الشاشات مواعيد الاختبار بدل الحصص.{% endblock %}
+
+{% block extra_css %}{% include "dashboard/_exam_styles.html" %}{% endblock %}
+
+{% block content %}
+<div class="exs">
+
+  <section class="dp-surface dp-surface--crowned exs-note">
+    <span class="exs-note__icon" aria-hidden="true"><i class="fa-solid fa-clipboard-check"></i></span>
+    <div class="dp-min0">
+      <span class="dp-eyebrow dp-eyebrow--plain">كيف تعمل</span>
+      <h2 style="margin:.25rem 0 0;font-size:.98rem;font-weight:900;color:var(--dp-ink)">يوم الاختبار يُعرض كما يعيشه الطلاب</h2>
+      <p style="margin:.2rem 0 0;color:var(--dp-muted);font-size:.75rem;line-height:1.85">
+        يعدّ العدّاد إلى نهاية الاختبار، ويُقرع الجرس عند بدايته ونهايته، وتعرض قائمة جانبية مادة كل مرحلة ووقتها.
+        الأيام التي لا تُدخل لها اختبارات تبقى أيام دراسة عادية.
+      </p>
+    </div>
+  </section>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="exs-grid">
+      <section class="dp-surface">
+        <div class="exs-fields">
+          {% if form.non_field_errors %}
+            <div class="dp-note dp-note--amber" role="alert">
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+              <div><p>{{ form.non_field_errors|join:" — " }}</p></div>
+            </div>
+          {% endif %}
+          {% include "dashboard/_field.html" with field=form.title only %}
+          <div class="exs-dates">
+            {% include "dashboard/_field.html" with field=form.start_date only %}
+            {% include "dashboard/_field.html" with field=form.end_date only %}
+          </div>
+          {% include "dashboard/_field.html" with field=form.quiet_notice hint="تظهر أعلى قائمة الاختبارات على الشاشة. اتركها فارغة لإخفائها." only %}
+          {% include "dashboard/_switch.html" with field=form.replaces_timetable only %}
+          {% include "dashboard/_switch.html" with field=form.is_active hint="الفترة الموقوفة تبقى محفوظة ولا تظهر على الشاشات." only %}
+        </div>
+      </section>
+      <section class="dp-surface">
+        {% include "dashboard/_exam_stage_editor.html" %}
+      </section>
+    </div>
+    <div class="exs-actions">
+      <button type="submit" class="dp-btn dp-btn--primary">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        إنشاء فترة الاختبارات
+      </button>
+    </div>
+  </form>
+
+  <section class="dp-surface">
+    <div class="exs-table-wrap">
+      <table class="exs-table">
+        <thead>
+          <tr>
+            <th scope="col">الفترة</th>
+            <th scope="col">من</th>
+            <th scope="col">إلى</th>
+            <th scope="col">المراحل</th>
+            <th scope="col">أيام مُدخلة</th>
+            <th scope="col">الحالة</th>
+            <th scope="col"><span class="sr-only">إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for schedule in schedules %}
+            <tr class="{% if schedule.status == 'past' %}is-past{% endif %}">
+              <td><a href="{% url 'dashboard:exam_detail' schedule.pk %}" style="font-weight:900;color:var(--dp-ink)">{{ schedule.title }}</a></td>
+              <td class="exs-num">{{ schedule.start_date|date:"Y-m-d" }}</td>
+              <td class="exs-num">{{ schedule.end_date|date:"Y-m-d" }}</td>
+              <td class="exs-num">{{ schedule.stage_count }}</td>
+              <td class="exs-num">{{ schedule.exam_days }} من {{ schedule.days_count }}</td>
+              <td>
+                {% if schedule.status == 'current' %}<span class="exs-badge exs-badge--current"><i class="fa-solid fa-play" aria-hidden="true"></i> جارية الآن</span>
+                {% elif schedule.status == 'upcoming' %}<span class="exs-badge exs-badge--upcoming">قادمة</span>
+                {% elif schedule.status == 'paused' %}<span class="exs-badge exs-badge--paused">موقوفة</span>
+                {% else %}<span class="exs-badge exs-badge--past">انتهت</span>{% endif %}
+              </td>
+              <td style="text-align:end">
+                <a href="{% url 'dashboard:exam_detail' schedule.pk %}" class="dp-btn dp-btn--ghost">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                  إدخال الاختبارات
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="exs-empty">
+                <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                لا توجد فترة اختبارات بعد. ابدأ بالنموذج أعلاه.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
