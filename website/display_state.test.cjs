@@ -47,7 +47,7 @@ function harness() {
     playBellSound: () => { ui.bells++; },
     renderPeriodClasses: rows => { ui.rows = Array.from(rows); },
     screenFlag: (_name, fallback) => fallback,
-    applyBoardStatePresentation() {}, renderStandby: rows => { ui.standby = ctx.standbyGroups(rows, clock); }, renderFeaturedPanel() {},
+    applyBoardStatePresentation(...args) { ui.presentation = args; }, renderStandby: rows => { ui.standby = ctx.standbyGroups(rows, clock); }, renderFeaturedPanel() {},
     renderMiniSchedule() {}, renderCurrentChips() {}, renderNextLabel() {}, _log() {},
   };
   vm.createContext(ctx);
@@ -62,7 +62,7 @@ function harness() {
     'serverWallNowDate', 'formatSchoolDateKey', 'getAfterDayOverCopy', 'getNextSchoolDayMessage',
     '_offlineWallClock', '_localDateKey', '_serverDayStartMsForBase', 'hmToMs',
     '_snapshotScheduleDate', '_snapshotBlocksLocalSchedule',
-    'dayEngineLoad', 'dayEngineFindNow', 'dayEngineClear', 'dayEngineSyncToLocalNow',
+    'dayEngineLoad', 'dayEngineFindNow', 'dayEnginePassingBlock', 'dayEngineClear', 'dayEngineSyncToLocalNow',
     'dayEngineDesiredSlotSig', 'dayEngineRuntimeSlotSig', 'dayEngineResolvePeriodIndex',
     'dayEngineIsWithinPeriodDay', 'dayEngineApplyBlock', 'dayEngineApplyDayOver', 'dayEngineOnZero',
     'checkStateTransitionBell', 'tickBoundaryBell', 'scheduleNextBoundaryBell',
@@ -252,6 +252,49 @@ test('local boundary advances period, rows and countdown with one bell without a
   assert.equal(ctx.hasActiveCountdown, false);
   assert.equal(ui.rows.length, 0);
   assert.equal(ui.bells, 2);
+});
+
+test('passing gap between lessons counts down to the next period instead of the morning copy', () => {
+  const { ctx, ui, setTime } = harness();
+  const payload = snapshot();
+  payload.day_path[0].to = '08:55';
+  ctx.lastPayloadForFiltering = payload;
+  ctx.dayEngineLoad(payload);
+  setTime('2026-10-12T08:57:00+03:00');
+  const found = ctx.dayEngineFindNow();
+  assert.equal(found.current.kind, 'break');
+  assert.equal(found.current.passing, true);
+  assert.equal(found.current.label, 'الانتقال إلى Period 2');
+  assert.equal(found.next.index, 2);
+  assert.equal(ctx.dayEngineSyncToLocalNow(), true);
+  assert.equal(ctx.dom.badgeKind.textContent, 'بين الحصص');
+  assert.equal(ctx.dom.heroTitle.textContent, 'الانتقال إلى Period 2');
+  assert.equal(ctx.dom.heroRange.textContent, '08:55-09:00');
+  assert.deepEqual(ui.presentation, ['break', true, 'passing']);
+  assert.equal(ctx.rt.activeStateType, 'break');
+  assert.equal(ctx.rt.activePeriodIndex, 2);
+  assert.equal(ctx.countdownSeconds, 180);
+  // Like a break: no lesson is running, so the current-lessons list is empty.
+  assert.equal(ui.rows.length, 0);
+  // Same slot on the next tick is a no-op; the next period takes over at 09:00.
+  assert.equal(ctx.dayEngineSyncToLocalNow(), false);
+  setTime('2026-10-12T09:00:00+03:00');
+  assert.equal(ctx.dayEngineSyncToLocalNow(), true);
+  assert.equal(ctx.rt.activeStateType, 'period');
+  assert.equal(ctx.dom.badgeKind.textContent, 'درس');
+  assert.deepEqual(ui.presentation, ['period', true, '']);
+  assert.equal(ui.rows[0].teacher_name, 'Teacher 2');
+});
+
+test('a gap before a named break or with an unnamed next block keeps a plain passing title', () => {
+  const { ctx } = harness();
+  const prev = { kind: 'period', index: 1, from: '08:00', to: '08:55', fromMs: 1, toMs: 2 };
+  assert.equal(ctx.dayEnginePassingBlock(prev, { kind: 'break', label: 'الفسحة', from: '09:00', toMs: 4, fromMs: 3 }).label,
+    'الانتقال إلى الفسحة');
+  const plain = ctx.dayEnginePassingBlock(prev, { kind: 'break', label: '', from: '09:00', fromMs: 3, toMs: 4 });
+  assert.equal(plain.label, 'بين الحصص');
+  assert.equal(plain.from, '08:55');
+  assert.equal(plain.to, '09:00');
 });
 
 test('same-day identical snapshot does not re-arm or replay the boundary bell', () => {

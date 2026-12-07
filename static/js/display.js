@@ -2271,14 +2271,32 @@
       return { current: null, next: null, dayOver: true };
     }
 
-    // In a gap between blocks (shouldn't happen with well-formed data)
+    // In a gap between blocks: the few minutes between two lessons. Real
+    // timetables have them all day, so present a passing time that counts
+    // down to the next block instead of the morning "before school" copy.
     for (var j = 0; j < blocks.length - 1; j++) {
       if (n >= blocks[j].toMs && n < blocks[j + 1].fromMs) {
-        return { current: null, next: blocks[j + 1], dayOver: false };
+        return { current: dayEnginePassingBlock(blocks[j], blocks[j + 1]), next: blocks[j + 1], dayOver: false };
       }
     }
 
     return { current: null, next: null, dayOver: false };
+  }
+
+  // A break-shaped block spanning the gap. Treating it as a break keeps the
+  // lists on the upcoming period and the countdown on that period's start.
+  function dayEnginePassingBlock(prev, next) {
+    var nextKind = safeText(next.kind || "").toLowerCase();
+    var nextTitle = nextKind === "period" ? formatPeriodTitle(next) : safeText(next.label || "");
+    return {
+      kind: "break",
+      passing: true,
+      label: nextTitle ? "الانتقال إلى " + nextTitle : "بين الحصص",
+      from: prev.to,
+      to: next.from,
+      fromMs: prev.toMs,
+      toMs: next.fromMs,
+    };
   }
 
   function dayEngineIsWithinPeriodDay(baseMs) {
@@ -2380,7 +2398,7 @@
       title = formatPeriodTitle(block);
       stateObj.label = block.label || title;
     } else if (stType === "break") {
-      badge = "استراحة";
+      badge = block.passing ? "بين الحصص" : "استراحة";
       title = block.label || "استراحة";
       stateObj.label = title;
     } else if (stType === "before") {
@@ -2433,7 +2451,7 @@
     rt.isPeriodDayWindow = localPeriodDayWindow === null
       ? (stType === "period" || stType === "break" || !!rt.isPeriodDayWindow)
       : localPeriodDayWindow;
-    applyBoardStatePresentation(stType, rem > 0);
+    applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : "");
 
     // Record the currently rendered core state, but do not mark countdown-zero
     // as handled yet. Zero should only be consumed when a boundary transition
@@ -3276,6 +3294,12 @@
       countdownLabel: "الشاشة جاهزة",
       glyph: "✦",
     },
+    passing: {
+      status: "بين الحصص",
+      activity: "الحصة التالية",
+      countdownLabel: "تبدأ خلال",
+      glyph: "◇",
+    },
     day: {
       status: "اليوم الدراسي",
       activity: "النشاط الحالي",
@@ -3284,9 +3308,12 @@
     },
   };
 
-  function applyBoardStatePresentation(stateType, countdownActive) {
+  // `variant` swaps the wording only (e.g. "passing" inside a break-shaped
+  // gap); the board state, layout and sleep logic still follow `stateType`.
+  function applyBoardStatePresentation(stateType, countdownActive, variant) {
     const normalized = normalizeDisplayStateType(stateType || "") || "day";
-    const copy = BOARD_STATE_PRESENTATION[normalized] || BOARD_STATE_PRESENTATION.day;
+    const copy = (variant && BOARD_STATE_PRESENTATION[variant]) ||
+      BOARD_STATE_PRESENTATION[normalized] || BOARD_STATE_PRESENTATION.day;
 
     setBoardData("displayState", normalized);
     setBoardData("countdownActive", countdownActive ? "1" : "0");

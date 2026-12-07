@@ -148,7 +148,7 @@ class DisplayClientTimingRegressionTests(SimpleTestCase):
         )[1].split("function onCountdownZero", 1)[0]
 
         self.assertIn(
-            "applyBoardStatePresentation(stType, rem > 0);",
+            'applyBoardStatePresentation(stType, rem > 0, block.passing ? "passing" : "");',
             day_block_source,
         )
         self.assertIn(
