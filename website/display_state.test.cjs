@@ -366,7 +366,7 @@ function alertClockHarness() {
       ctx.emergencyPages = [{ title: 'Visible page' }];
       timers.set('emergency_rotate', { currentPage: 2 });
     },
-    refreshEmergencyLayout() {},
+    refreshEmergencyLayout() {}, renderEmergencyIcon() {},
   };
   vm.createContext(ctx);
   ['nowMs', 'applyServerNowMs', 'annSignature', 'renderAnnouncements', 'confirmEmergencyPresentation', 'renderEmergencyAlerts']
