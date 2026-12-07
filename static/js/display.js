@@ -777,6 +777,30 @@
     return { title: "انتهى دوام اليوم", badge: "نهاية الدوام" };
   }
 
+  // Weekday and Gregorian month names are fixed tables rather than Intl
+  // output: they must not depend on a TV's ICU data, and "ar-SA" alone
+  // resolves to the Hijri calendar on some engines.
+  const AR_WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const AR_GREGORIAN_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+  // A school-local "YYYY-MM-DD" in the header's wording: "الثلاثاء، 8 ديسمبر".
+  // The year is added only when it is not the school's current year, e.g. a
+  // winter break that ends in January. Anything else is returned as is.
+  function formatSchoolDateKey(dateKey, weekdayLabel) {
+    const raw = safeText(dateKey);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!match) return raw;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return raw;
+    const weekday = safeText(weekdayLabel) || AR_WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+    let text = weekday + "، " + day + " " + AR_GREGORIAN_MONTHS[month - 1];
+    if (year !== serverWallNowDate().getUTCFullYear()) text += " " + year + "م";
+    return text;
+  }
+
   function getNextSchoolDayMessage(payload) {
     const next = payload && payload.meta && payload.meta.next_school_day;
     if (!next || !next.date) return "";
@@ -790,8 +814,7 @@
       time = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
     }
     if (!/^\d{2}:\d{2}$/.test(time)) return "";
-    const date = `${next.weekday_label ? next.weekday_label + " " : ""}\u2066${next.date}\u2069`;
-    return `الدوام القادم ${date} الساعة \u2066${time}\u2069`;
+    return `الدوام القادم ${formatSchoolDateKey(next.date, next.weekday_label)} الساعة \u2066${time}\u2069`;
   }
 
   function teacherLabelText() {
@@ -3477,12 +3500,7 @@
   // ===== Clock / Date =====
   let cachedDateInfo = null;
   // The wall Date carries the school's local time in its UTC fields, so every
-  // formatter below reads UTC. Weekday and Gregorian month names are fixed
-  // tables rather than Intl output: they must not depend on a TV's ICU data,
-  // and "ar-SA" alone resolves to the Hijri calendar on some engines.
-  const AR_WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-  const AR_GREGORIAN_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  // formatter below reads UTC.
   function formatGregorianDate(wall, info) {
     const g = (info && info.gregorian) || {};
     const month = g.month_name || AR_GREGORIAN_MONTHS[wall.getUTCMonth()];

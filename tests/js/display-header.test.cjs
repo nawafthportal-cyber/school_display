@@ -33,9 +33,11 @@ function clockHarness(iso, overrides = {}) {
     serverWallNowDate: () => new Date(now + RIYADH_MIN * 60000),
     fmtLocal12HM: () => '00:00',
     setTextIfChanged: (el, value) => { el.textContent = String(value == null ? '' : value); },
+    safeText: value => String(value == null ? '' : value),
     ...overrides,
   };
   vm.createContext(context);
+  vm.runInContext(block('  const AR_WEEKDAYS = [', 'formatSchoolDateKey'), context, { filename: sourcePath });
   vm.runInContext(block('  let cachedDateInfo = null;', 'tickClock'), context, { filename: sourcePath });
   return { context, dom };
 }
@@ -89,6 +91,29 @@ test('server-provided calendar fields still take precedence when present', () =>
   const { context, dom } = clockHarness('2026-12-07T09:56:00+03:00');
   context.tickClock({ hijri: { day: 28, month_name: 'جمادى الآخرة', year: 1448 } });
   assert.equal(dom.dateH.textContent, '28 جمادى الآخرة 1448هـ');
+});
+
+// ---- Next school day ----
+
+test('the next school day uses the header wording instead of an ISO date', () => {
+  const { context } = clockHarness('2026-12-07T13:00:00+03:00');
+  assert.equal(context.formatSchoolDateKey('2026-12-08', 'الثلاثاء'), 'الثلاثاء، 8 ديسمبر');
+});
+
+test('a missing weekday label is derived from the date itself', () => {
+  const { context } = clockHarness('2026-12-07T13:00:00+03:00');
+  assert.equal(context.formatSchoolDateKey('2026-12-13', ''), 'الأحد، 13 ديسمبر');
+});
+
+test('a next school day in another year names that year', () => {
+  const { context } = clockHarness('2026-12-31T13:00:00+03:00');
+  assert.equal(context.formatSchoolDateKey('2027-01-03', 'الأحد'), 'الأحد، 3 يناير 2027م');
+});
+
+test('an unrecognised date is shown unchanged rather than dropped', () => {
+  const { context } = clockHarness('2026-12-07T13:00:00+03:00');
+  assert.equal(context.formatSchoolDateKey('2026-13-01', 'X'), '2026-13-01');
+  assert.equal(context.formatSchoolDateKey('next week', ''), 'next week');
 });
 
 // ---- Emergency icons ----

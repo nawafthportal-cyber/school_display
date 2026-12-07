@@ -51,9 +51,15 @@ function harness() {
     renderMiniSchedule() {}, renderCurrentChips() {}, renderNextLabel() {}, _log() {},
   };
   vm.createContext(ctx);
+  // The Arabic weekday/month tables are top-level consts that the date
+  // formatter reads; load them together with it.
+  const tablesStart = source.indexOf('  const AR_WEEKDAYS = [');
+  assert.ok(tablesStart >= 0, 'Missing Arabic date tables');
+  vm.runInContext(source.slice(tablesStart, source.indexOf('  function formatSchoolDateKey(', tablesStart)), ctx,
+    { filename: filename + ':AR_TABLES' });
   [
     'normalizeDisplayStateType', 'getStateReason', 'getPeriodIndex', 'standbyGroups', 'dayEngineReferencePeriodIndex',
-    'getAfterDayOverCopy', 'getNextSchoolDayMessage',
+    'serverWallNowDate', 'formatSchoolDateKey', 'getAfterDayOverCopy', 'getNextSchoolDayMessage',
     '_offlineWallClock', '_localDateKey', '_serverDayStartMsForBase', 'hmToMs',
     '_snapshotScheduleDate', '_snapshotBlocksLocalSchedule',
     'dayEngineLoad', 'dayEngineFindNow', 'dayEngineClear', 'dayEngineSyncToLocalNow',
@@ -90,7 +96,7 @@ test('end-of-day copy distinguishes tomorrow, a break and an unknown next day', 
   const payload = { meta: { next_school_day: next } };
   ctx.lastPayloadForFiltering = payload;
   assert.equal(ctx.getAfterDayOverCopy().title, 'Day complete');
-  assert.match(ctx.getNextSchoolDayMessage(payload), /الثلاثاء.*2026-10-13.*07:00/);
+  assert.equal(ctx.getNextSchoolDayMessage(payload), 'الدوام القادم الثلاثاء، 13 أكتوبر الساعة ⁦07:00⁩');
   payload._offlineDayShifted = true;
   next.first_start = '2026-10-13T04:00:00Z';
   assert.match(ctx.getNextSchoolDayMessage(payload), /07:00/);
