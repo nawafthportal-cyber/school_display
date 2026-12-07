@@ -3476,55 +3476,79 @@
 
   // ===== Clock / Date =====
   let cachedDateInfo = null;
+  // The wall Date carries the school's local time in its UTC fields, so every
+  // formatter below reads UTC. Weekday and Gregorian month names are fixed
+  // tables rather than Intl output: they must not depend on a TV's ICU data,
+  // and "ar-SA" alone resolves to the Hijri calendar on some engines.
+  const AR_WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const AR_GREGORIAN_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  function formatGregorianDate(wall, info) {
+    const g = (info && info.gregorian) || {};
+    const month = g.month_name || AR_GREGORIAN_MONTHS[wall.getUTCMonth()];
+    return AR_WEEKDAYS[wall.getUTCDay()] + "، " + (g.day || wall.getUTCDate()) + " " +
+      month + " " + (g.year || wall.getUTCFullYear()) + "م";
+  }
+
+  // Umm al-Qura is the Saudi civil calendar. An engine that cannot resolve it
+  // (old Tizen/webOS ICU) would silently fall back to Gregorian or to the
+  // tabular "islamic" calendar, so anything else leaves the Hijri date empty
+  // and the header shows the Gregorian date alone.
+  let hijriFormatter;
+  function getHijriFormatter() {
+    if (hijriFormatter !== undefined) return hijriFormatter;
+    hijriFormatter = null;
+    try {
+      const formatter = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      if (formatter.resolvedOptions().calendar === "islamic-umalqura" &&
+          typeof formatter.formatToParts === "function") {
+        hijriFormatter = formatter;
+      }
+    } catch (e) {}
+    return hijriFormatter;
+  }
+  let hijriDayKey = "";
+  let hijriDayText = "";
+  function formatHijriDate(wall, info) {
+    const h = (info && info.hijri) || {};
+    if (h.day && (h.month_name || h.month) && h.year) {
+      return h.day + " " + (h.month_name || h.month) + " " + h.year + "هـ";
+    }
+    const key = wall.getUTCFullYear() + "-" + wall.getUTCMonth() + "-" + wall.getUTCDate();
+    if (key === hijriDayKey) return hijriDayText;
+    let text = "";
+    const formatter = getHijriFormatter();
+    if (formatter) {
+      try {
+        let day = "";
+        let month = "";
+        let year = "";
+        formatter.formatToParts(wall).forEach(function (part) {
+          if (part.type === "day") day = part.value;
+          else if (part.type === "month") month = part.value;
+          else if (part.type === "year") year = part.value;
+        });
+        if (day && month && year) text = day + " " + month + " " + year + "هـ";
+      } catch (e) {}
+    }
+    hijriDayKey = key;
+    hijriDayText = text;
+    return text;
+  }
+
   function tickClock(dateInfo) {
     const wall = serverWallNowDate();
     if (dom.clock) {
       setTextIfChanged(dom.clock, fmtLocal12HM(wall));
     }
     if (dateInfo) cachedDateInfo = dateInfo;
-
-    try {
-      const arWeek = new Intl.DateTimeFormat("ar-SA", { weekday: "long", timeZone: "UTC" }).format(wall);
-      if (cachedDateInfo && (dom.dateG || dom.dateH)) {
-        const g = cachedDateInfo.gregorian || {};
-        const h = cachedDateInfo.hijri || {};
-        if (dom.dateG) {
-          setTextIfChanged(
-            dom.dateG,
-            arWeek +
-              " ، " +
-              (g.day || wall.getUTCDate()) +
-              " " +
-              (g.month_name || g.month || "") +
-              " " +
-              (g.year || wall.getUTCFullYear()) +
-              "م"
-          );
-        }
-        if (dom.dateH) {
-          setTextIfChanged(
-            dom.dateH,
-            arWeek +
-              " ، " +
-              (h.day || "") +
-              " " +
-              (h.month_name || h.month || "") +
-              " " +
-              (h.year || "") +
-              "هـ"
-          );
-        }
-        return;
-      }
-      if (dom.dateG)
-        setTextIfChanged(dom.dateG, arWeek + " ، " + wall.getUTCDate() + " / " + (wall.getUTCMonth() + 1) + " / " + wall.getUTCFullYear() + "م");
-    } catch (e) {
-      try {
-        if (dom.dateG) setTextIfChanged(dom.dateG, new Intl.DateTimeFormat("ar-SA", { timeZone: "UTC" }).format(wall));
-      } catch (e2) {
-        if (dom.dateG) setTextIfChanged(dom.dateG, new Date(nowMs()).toLocaleDateString("ar-SA"));
-      }
-    }
+    if (dom.dateG) setTextIfChanged(dom.dateG, formatGregorianDate(wall, cachedDateInfo));
+    if (dom.dateH) setTextIfChanged(dom.dateH, formatHijriDate(wall, cachedDateInfo));
   }
 
   // ===== Progress ring / bar =====
@@ -5793,6 +5817,60 @@
     showEmergencyPage(0, true);
   }
 
+  // Inline SVG, never emoji: many TV browsers ship no colour-emoji font and
+  // would draw the one symbol that must be read at a glance as an empty box.
+  // Stroke paths on a 24-unit grid (Lucide, ISC licence).
+  const EMERGENCY_ICON_PATHS = {
+    evacuation: [
+      "M13 4h3a2 2 0 0 1 2 2v14",
+      "M2 20h3",
+      "M13 20h9",
+      "M10 12v.01",
+      "M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z",
+    ],
+    fire: [
+      "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+    ],
+    weather: [
+      "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242",
+      "M16 14v6",
+      "M8 14v6",
+      "M12 16v6",
+    ],
+    suspension: [
+      "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0",
+      "M4.9 4.9 19.1 19.1",
+    ],
+    urgent: [
+      "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+      "M12 9v4",
+      "M12 17h.01",
+    ],
+  };
+  function renderEmergencyIcon(host, kind) {
+    if (!host) return;
+    const key = Object.prototype.hasOwnProperty.call(EMERGENCY_ICON_PATHS, kind) ? kind : "urgent";
+    if (host.getAttribute("data-icon") === key && host.firstChild) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    EMERGENCY_ICON_PATHS[key].forEach(function (d) {
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    });
+    while (host.firstChild) host.removeChild(host.firstChild);
+    host.appendChild(svg);
+    host.setAttribute("data-icon", key);
+  }
+
   function renderEmergencyAlerts(alerts) {
     const overlay = document.getElementById("emergencyOverlay");
     if (!overlay) return;
@@ -5847,15 +5925,8 @@
       overlay.removeAttribute("data-kind");
       return;
     }
-    const symbols = {
-      evacuation: "🚪",
-      fire: "🔥",
-      weather: "🌧️",
-      suspension: "⛔",
-      urgent: "⚠️",
-    };
     overlay.setAttribute("data-kind", safeText(selected.kind || "urgent"));
-    setTextIfChanged(document.getElementById("emergencySymbol"), symbols[selected.kind] || "⚠️");
+    renderEmergencyIcon(document.getElementById("emergencySymbol"), selected.kind);
     setTextIfChanged(document.getElementById("emergencyKind"), selected.kind_label || "رسالة عاجلة");
     overlay.classList.remove("u-hidden");
     const signature = JSON.stringify(selected);

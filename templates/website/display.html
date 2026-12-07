@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="{% static 'css/tailwind.generated.css' %}?v=2026-04-15b">
   <link rel="stylesheet" href="{% static 'css/display-controls.css' %}?v=2026-11-25-tv-offline">
   <link rel="stylesheet" href="{% static 'css/app.css' %}?v=2026-02-08-standby-chip-contrast-v2">
-  <link rel="stylesheet" href="{% static 'css/display-board.css' %}?v=2026-11-25-cards-2">
+  <link rel="stylesheet" href="{% static 'css/display-board.css' %}?v=2026-12-07-emergency-icons">
   <link rel="stylesheet" href="{% static 'css/custom-occasion-theme.css' %}?v=2026-11-25-occasions-3">
   {% comment %}
     احتياطيات المتصفحات القديمة (Tizen 3/4، webOS 4). كل قواعدها داخل
@@ -486,7 +486,13 @@
   <div id="offlineModeBadge" class="u-hidden" role="status">وضع عدم الاتصال — آخر بيانات محفوظة</div>
   <div id="emergencyOverlay" class="u-hidden" role="alert" aria-live="assertive">
     <div>
-      <div class="emergency-symbol" id="emergencySymbol">⚠️</div>
+      <div class="emergency-symbol" id="emergencySymbol" data-icon="urgent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path>
+          <path d="M12 9v4"></path>
+          <path d="M12 17h.01"></path>
+        </svg>
+      </div>
       <h1 id="emergencyTitle">تنبيه طارئ</h1>
       <p id="emergencyMessage"></p>
       <span id="emergencyKind">رسالة عاجلة</span>
@@ -513,9 +519,9 @@
     <script defer src="{% static 'js/display-theme.js' %}?v=2026-11-06-1"></script>
   <script defer src="{% static 'js/display-controls.js' %}?v=2026-11-25-tv-offline"></script>
     {% if display_use_minified_js %}
-    <script defer src="{% static 'js/display.min.js' %}?v=3beefb46"></script>
+    <script defer src="{% static 'js/display.min.js' %}?v=02179728"></script>
     {% else %}
-    <script defer src="{% static 'js/display.js' %}?v=3beefb46"></script>
+    <script defer src="{% static 'js/display.js' %}?v=02179728"></script>
     {% endif %}
   <script defer src="{% static 'js/display-sw-register.js' %}?v=2026-11-25-tv-offline"></script>
 </body>
